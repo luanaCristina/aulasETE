@@ -12,6 +12,7 @@ Formulário de avaliação dos Projetos Integradores por módulo, com relatório
 | ✉️ Enviar ao líder | Mensagem pronta com nota, posição e sugestões, editável antes de enviar | `#enviar` |
 | ⚙️ Gerenciar semestres | Criar, editar e publicar o próximo semestre | `#gerenciar` |
 | 🗄 Arquivados | Lista suspensa com os semestres arquivados, para consultar | `#arquivados` |
+| 🧮 Notas por Projeto | Avaliação 3: nota da coordenação (80%) + média dos professores escolhidos (20%). **Só aparece para a coordenação** | `#notas` |
 
 ---
 
@@ -95,6 +96,24 @@ Esta aba (e **Enviar ao líder**) só abre com a **senha da coordenação**. Tod
 
 ---
 
+## 🧮 Notas por Projeto (Avaliação 3)
+
+Aba exclusiva da coordenação: só aparece depois de entrar com a **senha da coordenação**. Para quem não entrou, `#notas` pede a senha.
+
+| Coluna | Como é calculada |
+|---|---|
+| Projeto e Alunos | título do PI e primeiro nome dos discentes |
+| **Coordenação (80%)** | a nota que a coordenação deu ao projeto × 0,8. Quem recebeu **10** fica com **8** |
+| **Média dos professores (20%)** | a média das notas dos professores **marcados** na aba × 0,2. Média **10** vira **2** |
+| **Avaliação 3** | soma das duas colunas. Ex.: 10 da coordenação (8) + média 10 dos professores (2) = **10** |
+
+- A nota da coordenação é a avaliação feita com o e-mail configurado em `ADMIN_EMAIL` no servidor (o seu). Dá para trocar no campo **"Nota da coordenação (80%) vem de"**.
+- Marque ou desmarque os professores que entram na média de 20%. A coordenação nunca entra nessa média.
+- Se faltar uma das duas notas, a linha aparece como **incompleta** e o total mostra só a parte que existe.
+- A explicação completa aparece na legenda no topo da aba. Também há **Imprimir / PDF** e **Baixar CSV**.
+
+---
+
 ## 💾 Onde os dados ficam
 
 Num **servidor Node.js** (pasta [`servidor/`](servidor/)) ligado ao **MongoDB Atlas**, no banco `avaliacao_pi` (o mesmo cluster do projeto api-crud-ete, em outro banco). A página é pública e **não guarda nenhum segredo**: a senha do banco, a senha da coordenação e os códigos ficam só no `.env` do servidor, que não vai para o GitHub.
@@ -123,7 +142,7 @@ cd avaliacao-pi
 npm test
 ```
 
-- `tests/regras.test.mjs` (18 testes, sem instalar nada): dados do anexo, critérios por módulo, validação (e-mail do professor, uma opção de 1 a 4, nota de 0 a 10), substituição da avaliação pelo e-mail, média dos professores selecionados, novo semestre a partir de módulos, regra dos 3 visíveis, mensagem do líder, primeiro nome.
+- `tests/regras.test.mjs` (19 testes, sem instalar nada): dados do anexo, critérios por módulo, validação (e-mail do professor, uma opção de 1 a 4, nota de 0 a 10), substituição da avaliação pelo e-mail, média dos professores selecionados, novo semestre a partir de módulos, regra dos 3 visíveis, mensagem do líder, primeiro nome, Avaliação 3 (80% + 20%).
 - `servidor/tests/api.test.mjs` (13 testes, banco em memória): senha da coordenação, código de acesso, troca de código, datas de criação e envio, quem vê o quê, CORS e bloqueio por tentativas erradas.
 
 O comando acima roda os dois (o servidor precisa de `npm install` em `servidor/` antes).

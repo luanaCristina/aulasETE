@@ -260,3 +260,29 @@ export function novoSemestreDeModulos(semestres, fontes, emBranco, ano, periodo,
     base.criterios.sort((a, b) => a.id.localeCompare(b.id)).forEach((c) => c.modulos.sort((a, b) => a - b))
     return base
 }
+
+// ---------- Avaliação 3: Notas por Projeto ----------
+// Nota da coordenação vale 80% (10 → 8) e a média dos professores escolhidos vale 20% (10 → 2).
+export const PESO_COORDENACAO = 0.8
+export const PESO_PROFESSORES = 0.2
+
+// chaveCoord: professor cuja nota vale 80%. chavesProfs: professores da média de 20% (null = todos menos a coordenação).
+export function notasAv3(sem, avaliacoes, chaveCoord, chavesProfs = null, modulo = null) {
+    const grupos = modulo ? gruposDoModulo(sem, modulo) : sem.grupos
+    const linhas = grupos.map((g) => {
+        const r = resumoGrupo(sem, g, avaliacoes)
+        const coord = r.professores.find((p) => p.chave === chaveCoord)
+        const outros = r.professores.filter((p) => p.chave !== chaveCoord && (!chavesProfs || chavesProfs.includes(p.chave)))
+        const notaCoord = coord ? coord.nota : null
+        const mediaProfs = outros.length ? arred(media(outros.map((p) => p.nota))) : null
+        const parteCoord = notaCoord === null ? null : arred(notaCoord * PESO_COORDENACAO)
+        const parteProfs = mediaProfs === null ? null : arred(mediaProfs * PESO_PROFESSORES)
+        const total = parteCoord === null && parteProfs === null ? null : arred((parteCoord ?? 0) + (parteProfs ?? 0))
+        return { grupo: g, notaCoord, parteCoord, mediaProfs, parteProfs, professores: outros, total, completa: parteCoord !== null && parteProfs !== null }
+    })
+    const com = linhas.filter((l) => l.total !== null).sort((a, b) => b.total - a.total || a.grupo.titulo.localeCompare(b.grupo.titulo))
+    com.forEach((l, i) => { l.posicao = i && com[i - 1].total === l.total ? com[i - 1].posicao : i + 1 })
+    const sem_ = linhas.filter((l) => l.total === null).sort((a, b) => a.grupo.titulo.localeCompare(b.grupo.titulo))
+    sem_.forEach((l) => { l.posicao = null })
+    return [...com, ...sem_]
+}

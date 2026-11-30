@@ -24,6 +24,7 @@ if (await semearSeVazio(repo)) console.log('Banco vazio: semestre 2026.2 criado.
 const app = criarApp({
     repo,
     senhaAdmin: process.env.ADMIN_SENHA,
+    emailAdmin: process.env.ADMIN_EMAIL ?? '',
     segredo: process.env.TOKEN_SEGREDO,
     origens: (process.env.ORIGENS_PERMITIDAS ?? '').split(',').map((o) => o.trim()).filter(Boolean),
 })

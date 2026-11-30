@@ -4,7 +4,7 @@ import { SEMESTRE_INICIAL } from '../js/dados-iniciais.js'
 import {
     criteriosDoModulo, gruposDoModulo, validarAvaliacao, salvarNaLista, resumoGrupo, ranking, publicar, visiveis,
     arquivados, validarSemestre, novoSemestreAPartirDe, mensagemLider, urlMailto, idGrupo, primeiroNome, soPrimeiroNome,
-    professoresDoSemestre, mediaSelecionados, novoSemestreDeModulos,
+    professoresDoSemestre, mediaSelecionados, novoSemestreDeModulos, notasAv3, chaveProfessor,
 } from '../js/regras.js'
 
 const sem = structuredClone(SEMESTRE_INICIAL)
@@ -215,4 +215,31 @@ test('novo semestre: só o módulo 2, com grupos; números repetidos ganham o pr
     const b = novoSemestreDeModulos([sem], [], 3, 2028, 1)
     assert.deepEqual(b.modulos.map((m) => m.numero), [1, 2, 3])
     assert.equal(b.criterios.length, 0)
+})
+
+test('Avaliação 3: coordenação vale 80% e a média dos professores escolhidos vale 20%', () => {
+    const lista = [
+        av('m1-safe-woman', 'Coord', 10), av('m1-safe-woman', 'Ana', 10), av('m1-safe-woman', 'Bia', 10),
+        av('m1-inclusitec', 'Coord', 9), av('m1-inclusitec', 'Ana', 6), av('m1-inclusitec', 'Bia', 8),
+        av('m1-safemidia', 'Coord', 7),              // sem nota dos professores
+        av('m1-papo-reto-conectar-incluir-e-transformar', 'Ana', 10), // sem nota da coordenação
+    ]
+    const coord = chaveProfessor(lista[0])
+    const r = notasAv3(sem, lista, coord, null, 1)
+    const sw = r.find((l) => l.grupo.id === 'm1-safe-woman')
+    assert.deepEqual([sw.notaCoord, sw.parteCoord, sw.mediaProfs, sw.parteProfs, sw.total, sw.completa, sw.posicao], [10, 8, 10, 2, 10, true, 1])
+    const inc = r.find((l) => l.grupo.id === 'm1-inclusitec')
+    assert.deepEqual([inc.parteCoord, inc.mediaProfs, inc.parteProfs, inc.total], [7.2, 7, 1.4, 8.6])
+    const sm = r.find((l) => l.grupo.id === 'm1-safemidia')
+    assert.deepEqual([sm.parteCoord, sm.parteProfs, sm.total, sm.completa], [5.6, null, 5.6, false])
+    const pr = r.find((l) => l.grupo.titulo.startsWith('Papo'))
+    assert.deepEqual([pr.parteCoord, pr.parteProfs, pr.total, pr.completa], [null, 2, 2, false])
+    assert.equal(r.at(-1).posicao, null) // CONFIA+ sem nenhuma nota
+    // só a Bia na média dos professores
+    const bia = chaveProfessor(lista[2])
+    const soBia = notasAv3(sem, lista, coord, [bia], 1).find((l) => l.grupo.id === 'm1-inclusitec')
+    assert.deepEqual([soBia.mediaProfs, soBia.parteProfs, soBia.total], [8, 1.6, 8.8])
+    // a coordenação nunca entra na média dos 20%, mesmo marcada
+    const comCoord = notasAv3(sem, lista, coord, [coord, bia], 1).find((l) => l.grupo.id === 'm1-inclusitec')
+    assert.equal(comCoord.mediaProfs, 8)
 })

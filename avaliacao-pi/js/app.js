@@ -7,7 +7,7 @@ import {
     ESCALA, MAX_VISIVEIS, rotuloEscala, criteriosDoModulo, gruposDoModulo, moduloDoSemestre, validarAvaliacao,
     ranking, resumoGrupo, visiveis, arquivados, rascunhos, publicar, validarSemestre, idGrupo, idSemestre,
     mensagemLider, urlMailto, normalizarNome, ordemSemestre, primeiroNome, mesmoProfessor, normalizarEmail,
-    professoresDoSemestre, mediaSelecionados, novoSemestreDeModulos,
+    professoresDoSemestre, mediaSelecionados, novoSemestreDeModulos, notasAv3,
 } from './regras.js'
 
 const $ = (s, el = document) => el.querySelector(s)
@@ -27,6 +27,7 @@ const estado = {
     filtroDashboard: 'todos',
     filtroArquivado: 'todos',
     profsSel: null, // null = todos os professores
+    coordNotas: null, profsNotas: null, filtroNotas: 'todos',
     arquivadoId: '',
     editando: null, // { sem, idOriginal }
 }
@@ -74,6 +75,7 @@ function desenharTopo() {
         : ses.papel === 'admin' ? '● Coordenação'
         : ses.papel === 'professor' ? `● Professor(a) · ${ses.semestreId}` : '● Visitante'
     $('#botaoSair').hidden = ses.papel === 'visitante'
+    $('.abas [data-aba=notas]').hidden = ses.papel !== 'admin' // só a coordenação vê
     $$('.abas button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.aba === estado.aba)))
     $$('.aba').forEach((s) => { s.hidden = s.id !== 'aba-' + estado.aba })
 }
@@ -89,6 +91,7 @@ function desenhar() {
         enviar: () => (sem ? telaEnviar(sem) : semSemestre),
         gerenciar: telaGerenciar,
         arquivados: telaArquivados,
+        notas: () => (sem ? telaNotas(sem) : semSemestre),
     }[estado.aba]
     const alvo = $('#aba-' + estado.aba)
     if (!configurado) {
@@ -97,7 +100,7 @@ function desenhar() {
     }
     // Avaliar exige o código de acesso do semestre; Enviar e Gerenciar exigem a senha da coordenação
     const bloqueio = estado.aba === 'avaliar' && sem && !podeAvaliar(sem) ? telaCodigo(sem)
-        : ['enviar', 'gerenciar'].includes(estado.aba) && !ehAdmin() ? telaSenha() : ''
+        : ['enviar', 'gerenciar', 'notas'].includes(estado.aba) && !ehAdmin() ? telaSenha() : ''
     alvo.innerHTML = bloqueio || fn()
     if (bloqueio) ligarAcesso(alvo)
     else ligar[estado.aba]?.(alvo)
@@ -570,6 +573,88 @@ function lerEditor(form, base) {
     }
 }
 
+// ================= ABA: NOTAS POR PROJETO (Avaliação 3) =================
+function chaveCoordenacao(sem) {
+    const profs = professoresDoSemestre(sem, estado.dados.avaliacoes)
+    if (estado.coordNotas && profs.some((p) => p.chave === estado.coordNotas)) return estado.coordNotas
+    const email = sessao().emailCoordenacao
+    return (email && profs.find((p) => p.chave === 'e:' + email)?.chave) || null
+}
+
+function telaNotas(sem) {
+    const profs = professoresDoSemestre(sem, estado.dados.avaliacoes)
+    const coord = chaveCoordenacao(sem)
+    const nomeCoord = profs.find((p) => p.chave === coord)?.nome ?? 'Coordenação'
+    const outros = profs.filter((p) => p.chave !== coord)
+    const marcado = (k) => !estado.profsNotas || estado.profsNotas.includes(k)
+    const mods = estado.filtroNotas === 'todos' ? sem.modulos : sem.modulos.filter((m) => String(m.numero) === String(estado.filtroNotas))
+    return `
+    <div class="cartao destaque legenda-av3">
+      <h3>🧮 Notas por Projeto — Avaliação 3</h3>
+      <p>A nota da Avaliação 3 de cada projeto é a <strong>soma de duas colunas</strong>:</p>
+      <ul>
+        <li><strong>${esc(nomeCoord)} (80%)</strong>: a nota que a coordenação deu ao projeto, multiplicada por 0,8. Quem recebeu <strong>10</strong> fica com <strong>8</strong>.</li>
+        <li><strong>Média dos professores (20%)</strong>: a média das notas dos professores selecionados abaixo, multiplicada por 0,2. Se a média for <strong>10</strong>, fica <strong>2</strong>.</li>
+        <li><strong>Avaliação 3</strong> = coluna da coordenação + coluna dos professores. Exemplo: 10 da coordenação (8) + média 10 dos professores (2) = <strong>10</strong>.</li>
+      </ul>
+      <p class="pequeno muted" style="margin:0">Se faltar uma das duas notas, a linha aparece como <strong>incompleta</strong> e o total mostra só a parte que já existe.</p>
+    </div>
+    ${profs.length ? `<div class="cartao nao-imprimir">
+      <div class="linha">
+        <label class="campo">Nota da coordenação (80%) vem de
+          <select id="selCoord">${coord ? '' : '<option value="">Selecione…</option>'}${profs.map((p) => `<option value="${esc(p.chave)}" ${p.chave === coord ? 'selected' : ''}>${esc(p.nome)}${p.email ? ' · ' + esc(p.email) : ''}</option>`).join('')}</select>
+        </label>
+      </div>
+      <p style="margin:12px 0 6px"><strong>Professores da média (20%):</strong></p>
+      <div class="linha" style="align-items:center">
+        <span class="checks" style="flex:4">${outros.map((p) => `<label title="${esc(p.email)}"><input type="checkbox" data-prof-notas="${esc(p.chave)}" ${marcado(p.chave) ? 'checked' : ''}> ${esc(p.nome)}</label>`).join('') || '<span class="muted">Nenhum outro professor avaliou ainda.</span>'}</span>
+        ${outros.length ? '<span class="acoes" style="flex:0 0 auto;margin:0"><button type="button" class="btn sec mini" data-profs-notas="todos">Todos</button><button type="button" class="btn sec mini" data-profs-notas="nenhum">Nenhum</button></span>' : ''}
+      </div>
+    </div>` : '<div class="alerta">Ainda não há avaliações neste semestre.</div>'}
+    <div class="chips nao-imprimir" role="group" aria-label="Filtro de módulo">
+      <button class="chip" data-filtro-notas="todos" aria-pressed="${estado.filtroNotas === 'todos'}">Todos os módulos</button>
+      ${sem.modulos.map((m) => `<button class="chip" data-filtro-notas="${m.numero}" aria-pressed="${String(m.numero) === String(estado.filtroNotas)}">Módulo ${m.numero}</button>`).join('')}
+    </div>
+    <div class="acoes nao-imprimir" style="justify-content:flex-start;margin:0 0 14px">
+      <button class="btn sec mini" data-acao="imprimirNotas">🖨 Imprimir / PDF</button>
+      <button class="btn sec mini" data-acao="csvNotas">⬇ Baixar CSV</button>
+    </div>
+    ${mods.map((m) => blocoNotas(sem, m, coord, nomeCoord)).join('')}`
+}
+
+function blocoNotas(sem, m, coord, nomeCoord) {
+    const linhas = notasAv3(sem, estado.dados.avaliacoes, coord, estado.profsNotas, m.numero)
+    return `<div class="cartao">
+      <h3>Módulo ${m.numero} — ${esc(m.turma)}</h3>
+      <div class="tabela-rolagem"><table class="tabela-notas">
+        <thead><tr><th>Pos.</th><th>Projeto</th><th>Alunos</th>
+          <th class="num">${esc(nomeCoord)}<br><span class="muted">nota → 80%</span></th>
+          <th class="num">Média dos professores<br><span class="muted">média → 20%</span></th>
+          <th class="num">Avaliação 3</th></tr></thead>
+        <tbody>${linhas.map((l) => `<tr>
+          <td class="pos">${l.posicao ? l.posicao + 'º' : '—'}</td>
+          <td><strong>${esc(l.grupo.titulo)}</strong></td>
+          <td class="pequeno">${l.grupo.discentes.map(esc).join(', ')}</td>
+          <td class="num">${l.notaCoord === null ? '<span class="muted">sem nota</span>' : `<span class="muted">${fmt(l.notaCoord)} →</span> <strong>${fmt(l.parteCoord)}</strong>`}</td>
+          <td class="num">${l.mediaProfs === null ? '<span class="muted">sem nota</span>' : `<span class="muted" title="${esc(l.professores.map((p) => p.professor + ': ' + p.nota).join(', '))}">${fmt(l.mediaProfs)} →</span> <strong>${fmt(l.parteProfs)}</strong>`}</td>
+          <td class="num"><strong class="nota-av3">${fmt(l.total)}</strong>${l.total !== null && !l.completa ? '<div class="pendente">incompleta</div>' : ''}</td>
+        </tr>`).join('')}</tbody>
+      </table></div>
+    </div>`
+}
+
+function csvNotas(sem) {
+    const esc2 = (v) => (/[",;\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? ''))
+    const coord = chaveCoordenacao(sem)
+    const linhas = [['semestre', 'modulo', 'posicao', 'projeto', 'alunos', 'nota_coordenacao', 'coordenacao_80', 'media_professores', 'professores_20', 'avaliacao_3', 'completa']]
+    for (const m of sem.modulos) {
+        for (const l of notasAv3(sem, estado.dados.avaliacoes, coord, estado.profsNotas, m.numero)) {
+            linhas.push([sem.id, m.numero, l.posicao ?? '', l.grupo.titulo, l.grupo.discentes.join(' / '), l.notaCoord ?? '', l.parteCoord ?? '', l.mediaProfs ?? '', l.parteProfs ?? '', l.total ?? '', l.completa ? 'sim' : 'nao'])
+        }
+    }
+    return linhas.map((l) => l.map(esc2).join(',')).join('\n')
+}
+
 // ================= ABA: ARQUIVADOS =================
 function telaArquivados() {
     const arq = arquivados(estado.dados.semestres)
@@ -610,6 +695,20 @@ function ligarFiltros(alvo) {
 }
 
 const ligar = {
+    notas(alvo) {
+        const sem = semAtual()
+        $('#selCoord', alvo)?.addEventListener('change', (e) => { estado.coordNotas = e.target.value || null; estado.profsNotas = null; desenhar() })
+        $$('[data-prof-notas]', alvo).forEach((c) => c.addEventListener('change', () => {
+            const todas = $$('[data-prof-notas]', alvo)
+            const marcadas = todas.filter((x) => x.checked).map((x) => x.dataset.profNotas)
+            estado.profsNotas = marcadas.length === todas.length ? null : marcadas
+            desenhar()
+        }))
+        $$('[data-profs-notas]', alvo).forEach((b) => b.addEventListener('click', () => { estado.profsNotas = b.dataset.profsNotas === 'todos' ? null : []; desenhar() }))
+        $$('[data-filtro-notas]', alvo).forEach((b) => b.addEventListener('click', () => { estado.filtroNotas = b.dataset.filtroNotas; desenhar() }))
+        $('[data-acao=imprimirNotas]', alvo).addEventListener('click', () => window.print())
+        $('[data-acao=csvNotas]', alvo).addEventListener('click', () => baixar(`notas-avaliacao3-${sem.id}.csv`, '\ufeff' + csvNotas(sem), 'text/csv;charset=utf-8'))
+    },
     avaliar(alvo) {
         const sem = semAtual()
         $('#professor', alvo).addEventListener('change', (e) => { localStorage.setItem(CHAVE_PROF, normalizarNome(e.target.value)); desenhar() })
@@ -823,7 +922,7 @@ $('#botaoSair').addEventListener('click', async () => {
 // Links diretos: #dashboard, #relatorio, #avaliar-1 (formulário do módulo 1), #avaliar-2 …
 function abaDoEndereco() {
     const [aba, mod] = location.hash.slice(1).split('-')
-    if (!['avaliar', 'relatorio', 'dashboard', 'enviar', 'gerenciar', 'arquivados'].includes(aba)) return false
+    if (!['avaliar', 'relatorio', 'dashboard', 'enviar', 'gerenciar', 'arquivados', 'notas'].includes(aba)) return false
     estado.aba = aba
     if (aba === 'avaliar' && Number(mod)) estado.modAvaliar = Number(mod)
     return true

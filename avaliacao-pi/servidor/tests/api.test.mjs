@@ -13,7 +13,7 @@ let relogio = new Date('2026-11-30T13:00:00.000Z')
 before(async () => {
     repo = repositorioMemoria()
     await semearSeVazio(repo, relogio)
-    const app = criarApp({ repo, senhaAdmin: SENHA, segredo: SEGREDO, origens: ['https://luanacristina.github.io'], agora: () => relogio })
+    const app = criarApp({ repo, senhaAdmin: SENHA, segredo: SEGREDO, emailAdmin: 'Coord@Escola.com', origens: ['https://luanacristina.github.io'], agora: () => relogio })
     await new Promise((ok) => { servidor = app.listen(0, ok) })
     base = `http://127.0.0.1:${servidor.address().port}`
 })
@@ -70,7 +70,10 @@ test('login da coordenação: senha certa entra, errada não', async () => {
     assert.equal((await api('POST', '/api/login', { senha: 'chute' })).status, 401)
     const ok = await api('POST', '/api/login', { senha: SENHA })
     assert.equal(ok.status, 200)
-    assert.equal((await api('GET', '/api/sessao', null, ok.corpo.token)).corpo.papel, 'admin')
+    const ses = (await api('GET', '/api/sessao', null, ok.corpo.token)).corpo
+    assert.equal(ses.papel, 'admin')
+    assert.equal(ses.emailCoordenacao, 'coord@escola.com') // só a coordenação recebe o e-mail
+    assert.equal((await api('GET', '/api/sessao')).corpo.emailCoordenacao, undefined)
 })
 
 test('professor entra com o código, avalia e a data e hora são registradas', async () => {

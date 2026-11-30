@@ -75,6 +75,7 @@ servidor/
 | `DATABASE_URL` | Copie a linha `DATABASE_URL=...` do arquivo **`api-crud-ete/.env`** (é a conexão do seu MongoDB Atlas). Outra forma: [cloud.mongodb.com](https://cloud.mongodb.com) → **Database** → **Connect** → **Drivers** → copie a *connection string* e troque `<password>` pela senha do usuário do banco. |
 | `DB_NAME` | Deixe `avaliacao_pi` (fica separado do banco do api-crud-ete). |
 | `ADMIN_SENHA` | A senha da coordenação. Hoje é o seu e-mail (veja o aviso acima). |
+| `ADMIN_EMAIL` | O e-mail com que **você avalia** os grupos. A nota desse e-mail vale 80% na aba **Notas por Projeto**. Só quem entrou com a senha recebe esse e-mail do servidor. |
 | `TOKEN_SEGREDO` | Um texto aleatório comprido. Gere com: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"` |
 | `ORIGENS_PERMITIDAS` | `https://luanacristina.github.io,http://localhost:4600` |
 | `PORT` | `3333` |
@@ -112,7 +113,7 @@ A página pública precisa de um servidor ligado na internet. O [Render](https:/
 
 1. Entre em [dashboard.render.com](https://dashboard.render.com) com a sua conta do GitHub.
 2. **New → Blueprint** → escolha o repositório **aulasETE**. O Render lê o arquivo `render.yaml` da raiz e cria o serviço `avaliacao-pi-api`.
-3. Ele vai pedir as variáveis marcadas como secretas. Cole os mesmos valores do seu `.env`: `DATABASE_URL`, `ADMIN_SENHA`, `TOKEN_SEGREDO`.
+3. Ele vai pedir as variáveis marcadas como secretas. Cole os mesmos valores do seu `.env`: `DATABASE_URL`, `ADMIN_SENHA`, `TOKEN_SEGREDO` e `ADMIN_EMAIL`.
 4. Aguarde o deploy e copie o endereço (ex.: `https://avaliacao-pi-api.onrender.com`). Teste: `https://avaliacao-pi-api.onrender.com/api/saude` deve mostrar `"ok":true`.
 5. **Antes de abrir o acesso, troque a senha do usuário do banco por uma forte** (pelo menos 16 caracteres, com letras, números e símbolos): Atlas → **Database Access** → usuário → **Edit** → **Edit Password** → **Autogenerate Secure Password**. Depois atualize a `DATABASE_URL` no `api-crud-ete/.env`, no `servidor/.env` e no Render.
 6. No MongoDB Atlas: **Network Access → Add IP Address → Allow access from anywhere (0.0.0.0/0)**. O Render não tem IP fixo no plano gratuito; a partir daí, **a única proteção do banco é a senha do usuário**, por isso o passo 5 é obrigatório.

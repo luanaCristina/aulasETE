@@ -18,7 +18,7 @@ import {
 import { SEMESTRE_INICIAL } from '../../js/dados-iniciais.js'
 import { senhaConfere, gerarCodigo, normalizarCodigo, versaoCodigo, criarToken, lerToken, criarLimitador } from './seguranca.js'
 
-export function criarApp({ repo, senhaAdmin, segredo, origens = [], agora = () => new Date() }) {
+export function criarApp({ repo, senhaAdmin, segredo, emailAdmin = '', origens = [], agora = () => new Date() }) {
     if (!segredo || segredo.length < 16) throw new Error('TOKEN_SEGREDO precisa ter pelo menos 16 caracteres.')
     const app = express()
     app.set('trust proxy', 1) // Render e outros serviços ficam atrás de um proxy
@@ -32,7 +32,8 @@ export function criarApp({ repo, senhaAdmin, segredo, origens = [], agora = () =
     async function sessao(req) {
         const t = lerToken((req.get('authorization') ?? '').replace(/^Bearer /, ''), segredo, agora().getTime())
         if (!t) return { papel: 'visitante' }
-        if (t.p === 'admin') return { papel: 'admin' }
+        // O e-mail da coordenação só vai para quem entrou com a senha (usado na aba Notas por Projeto)
+        if (t.p === 'admin') return { papel: 'admin', emailCoordenacao: normalizarEmail(emailAdmin) }
         if (t.p === 'professor') {
             const s = await repo.obterSemestre(t.s)
             // Código trocado ou semestre fechado → o acesso antigo deixa de valer
