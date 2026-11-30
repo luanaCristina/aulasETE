@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Avaliação do Projeto Integrador | ETE Pernambuco</title>
+  <meta name="description" content="Avaliação dos Projetos Integradores por módulo: formulário dos professores, relatório, dashboard, envio do resultado aos líderes e gestão dos semestres.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏆</text></svg>">
+  <link rel="stylesheet" href="css/avaliacao.css">
+</head>
+<body>
+  <header class="topo">
+    <a class="voltar" href="../index.html">← Portal</a>
+    <h1>🏆 Avaliação do <span class="accent">Projeto Integrador</span></h1>
+    <p class="subtitulo" id="tituloSemestre">Carregando…</p>
+    <div class="barra-topo">
+      <label>Semestre
+        <select id="selSemestre" aria-label="Semestre em avaliação"></select>
+      </label>
+      <span class="selo" id="seloModo"></span>
+      <span id="areaChave" hidden>
+        <label>Chave de acesso
+          <input type="password" id="campoChave" autocomplete="off" placeholder="professor(a) ou coordenação">
+        </label>
+        <button type="button" class="btn sec" id="botaoChave">Entrar</button>
+      </span>
+    </div>
+  </header>
+
+  <nav class="abas" role="tablist" aria-label="Seções">
+    <button role="tab" data-aba="avaliar">📝 Avaliar</button>
+    <button role="tab" data-aba="relatorio">📄 Relatório</button>
+    <button role="tab" data-aba="dashboard">📊 Dashboard</button>
+    <button role="tab" data-aba="enviar">✉️ Enviar ao líder</button>
+    <button role="tab" data-aba="gerenciar">⚙️ Gerenciar semestres</button>
+    <button role="tab" data-aba="arquivados">🗄 Arquivados</button>
+  </nav>
+
+  <main class="container">
+    <section id="aba-avaliar" class="aba" role="tabpanel"></section>
+    <section id="aba-relatorio" class="aba" role="tabpanel" hidden></section>
+    <section id="aba-dashboard" class="aba" role="tabpanel" hidden></section>
+    <section id="aba-enviar" class="aba" role="tabpanel" hidden></section>
+    <section id="aba-gerenciar" class="aba" role="tabpanel" hidden></section>
+    <section id="aba-arquivados" class="aba" role="tabpanel" hidden></section>
+  </main>
+
+  <div class="aviso-flutuante" id="aviso" role="status" aria-live="polite" hidden></div>
+
+  <footer class="rodape">ETE Pernambuco — Desenvolvimento de Sistemas — Profª Luana Cristina</footer>
+
+  <script type="module" src="js/app.js"></script>
+  <script src="../analytics.js"></script>
+</body>
+</html>
