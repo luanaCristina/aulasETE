@@ -23,6 +23,14 @@ export const soPrimeiroNome = (sem) => ({
     grupos: (sem.grupos ?? []).map((g) => ({ ...g, discentes: (g.discentes ?? []).map(primeiroNome).filter(Boolean) })),
 })
 export const mesmoNome = (a, b) => chaveNome(a) === chaveNome(b)
+export const emailValido = (e) => /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(String(e ?? '').trim())
+export const normalizarEmail = (e) => String(e ?? '').trim().toLowerCase()
+
+// Identifica o professor: pelo e-mail (quando existe) ou pelo nome.
+// No modo compartilhado, quem não tem chave não recebe os e-mails: aí vale o nome.
+export const chaveProfessor = (av) => (av.emailProfessor ? 'e:' + normalizarEmail(av.emailProfessor) : 'n:' + chaveNome(av.professor))
+export const mesmoProfessor = (a, b) =>
+    a.emailProfessor && b.emailProfessor ? normalizarEmail(a.emailProfessor) === normalizarEmail(b.emailProfessor) : mesmoNome(a.professor, b.professor)
 
 export const criteriosDoModulo = (sem, modulo) => sem.criterios.filter((c) => c.modulos.includes(Number(modulo)))
 export const gruposDoModulo = (sem, modulo) => sem.grupos.filter((g) => g.modulo === Number(modulo))
@@ -34,6 +42,7 @@ export function validarAvaliacao(sem, av) {
     const grupo = sem.grupos.find((g) => g.id === av.grupoId)
     if (!grupo) return ['Grupo não encontrado neste semestre.']
     if (!normalizarNome(av.professor)) erros.push('Informe o nome do professor(a).')
+    if (!emailValido(av.emailProfessor)) erros.push('Informe um e-mail válido do professor(a).')
     for (const c of criteriosDoModulo(sem, grupo.modulo)) {
         const v = av.criterios?.[c.id]
         if (![1, 2, 3, 4].includes(v)) erros.push(`Escolha uma opção de 1 a 4 no item ${c.id}).`)
@@ -45,9 +54,9 @@ export function validarAvaliacao(sem, av) {
 
 // Um professor tem UMA avaliação por grupo: enviar de novo substitui a anterior
 export function salvarNaLista(lista, av) {
-    const igual = (x) => x.semestreId === av.semestreId && x.grupoId === av.grupoId && chaveNome(x.professor) === chaveNome(av.professor)
+    const igual = (x) => x.semestreId === av.semestreId && x.grupoId === av.grupoId && mesmoProfessor(x, av)
     const sem = lista.filter((x) => !igual(x))
-    return [...sem, { ...av, professor: normalizarNome(av.professor) }]
+    return [...sem, { ...av, professor: normalizarNome(av.professor), emailProfessor: normalizarEmail(av.emailProfessor) }]
 }
 
 const media = (nums) => (nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null)
@@ -65,9 +74,26 @@ export function resumoGrupo(sem, grupo, avaliacoes) {
         notaMedia: arred(media(avs.map((a) => a.nota))),
         mediaCriterios: arred(media(todas)),
         mediasCriterios,
-        professores: avs.map((a) => ({ professor: a.professor, nota: a.nota })),
+        professores: avs.map((a) => ({ chave: chaveProfessor(a), professor: a.professor, email: a.emailProfessor ?? '', nota: a.nota, sugestoes: (a.sugestoes ?? '').trim() }))
+            .sort((x, y) => x.professor.localeCompare(y.professor)),
         sugestoes: avs.filter((a) => normalizarNome(a.sugestoes)).map((a) => ({ professor: a.professor, texto: a.sugestoes.trim() })),
     }
+}
+
+// Professores que avaliaram neste semestre (para o filtro de seleção)
+export function professoresDoSemestre(sem, avaliacoes) {
+    const mapa = new Map()
+    for (const a of avaliacoes.filter((x) => x.semestreId === sem.id)) {
+        const k = chaveProfessor(a)
+        if (!mapa.has(k)) mapa.set(k, { chave: k, nome: a.professor, email: a.emailProfessor ?? '' })
+    }
+    return [...mapa.values()].sort((a, b) => a.nome.localeCompare(b.nome))
+}
+
+// Média das notas só dos professores escolhidos (null = todos). Sem nenhum escolhido que avaliou → null.
+export function mediaSelecionados(resumo, chaves = null) {
+    const notas = resumo.professores.filter((p) => !chaves || chaves.includes(p.chave)).map((p) => p.nota)
+    return arred(media(notas))
 }
 
 // Ranking: maior nota média primeiro; empate → maior média dos critérios → título.
@@ -148,7 +174,8 @@ export function novoSemestreAPartirDe(base, ano, periodo, copiarGrupos = false) 
 }
 
 // ---------- Mensagem para o líder ----------
-export function mensagemLider(sem, resumo, posicao, total) {
+// chaves: professores escolhidos para entrar na mensagem (null = todos)
+export function mensagemLider(sem, resumo, posicao, total, chaves = null) {
     const g = resumo.grupo
     const mod = moduloDoSemestre(sem, g.modulo)
     const linhas = criteriosDoModulo(sem, g.modulo).map((c) => {
@@ -156,9 +183,14 @@ export function mensagemLider(sem, resumo, posicao, total) {
         const texto = m === null ? 'sem avaliação' : `${m.toLocaleString('pt-BR')} de 4${Number.isInteger(m) ? ` (${rotuloEscala(m)})` : ''}`
         return `  ${c.id}) ${c.texto}\n     Média: ${texto}`
     })
-    const sugest = resumo.sugestoes.length
-        ? resumo.sugestoes.map((s) => `  • ${s.professor}: ${s.texto}`).join('\n')
-        : '  (sem sugestões registradas)'
+    const escolhidos = resumo.professores.filter((p) => !chaves || chaves.includes(p.chave))
+    const porProfessor = escolhidos.length
+        ? escolhidos.map((p) => `  • ${p.professor} — nota ${p.nota.toLocaleString('pt-BR')}\n    Sugestões: ${p.sugestoes || '(sem sugestões)'}`).join('\n\n')
+        : '  (nenhum professor selecionado)'
+    const mediaSel = mediaSelecionados(resumo, chaves)
+    const linhaSel = chaves && escolhidos.length !== resumo.professores.length
+        ? `\nMédia dos professores selecionados (${escolhidos.map((p) => p.professor).join(', ')}): ${mediaSel === null ? '—' : mediaSel.toLocaleString('pt-BR')}`
+        : ''
     const nota = resumo.notaMedia === null ? '—' : resumo.notaMedia.toLocaleString('pt-BR')
     const lider = normalizarNome(g.lider?.nome)
     return {
@@ -167,15 +199,15 @@ export function mensagemLider(sem, resumo, posicao, total) {
 
 Segue o resultado da avaliação do Projeto Integrador do grupo ${g.titulo} (${mod?.turma ?? g.turma}, Módulo ${g.modulo}).
 
-Nota final (média dos professores): ${nota}
+Nota final (média dos professores): ${nota}${linhaSel}
 Classificação no módulo: ${posicao ? `${posicao}º lugar entre ${total} grupos avaliados` : 'sem classificação'}
 Avaliações recebidas: ${resumo.avaliacoes}
 
 Critérios (1 Insuficiente · 2 Regular · 3 Bom · 4 Excelente):
 ${linhas.join('\n')}
 
-Sugestões e anotações dos professores:
-${sugest}
+Avaliação e sugestões de cada professor:
+${porProfessor}
 
 Discentes: ${g.discentes.join(', ')}
 
@@ -187,3 +219,38 @@ ETE Pernambuco — Desenvolvimento de Sistemas`,
 
 export const urlMailto = (para, assunto, corpo) =>
     `mailto:${encodeURIComponent(para)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`
+
+// Monta um rascunho a partir de MÓDULOS escolhidos (de qualquer semestre) + módulos em branco.
+// fontes: [{ semestreId, modulo }]; emBranco: quantos módulos vazios acrescentar.
+// Cada módulo mantém o número original se estiver livre; os em branco pegam os próximos números.
+export function novoSemestreDeModulos(semestres, fontes, emBranco, ano, periodo, copiarGrupos = false) {
+    const base = novoSemestreAPartirDe({ professores: [], criterios: [], modulos: [], grupos: [] }, ano, periodo)
+    const usados = new Set()
+    const proximoLivre = (n) => { while (usados.has(n)) n++; usados.add(n); return n }
+    const LETRAS = 'abcdeghijklmnopqrstuvwxyz'.split('') // "f" fica para as sugestões
+    for (const f of fontes) {
+        const origem = semestres.find((s) => s.id === f.semestreId)
+        const mod = origem && moduloDoSemestre(origem, f.modulo)
+        if (!mod) continue
+        const numero = proximoLivre(mod.numero)
+        base.modulos.push({ ...mod, numero })
+        for (const p of origem.professores) if (!base.professores.some((x) => mesmoNome(x, p))) base.professores.push(p)
+        for (const c of criteriosDoModulo(origem, mod.numero)) {
+            const igual = base.criterios.find((x) => normalizarNome(x.texto).toLowerCase() === normalizarNome(c.texto).toLowerCase())
+            if (igual) { if (!igual.modulos.includes(numero)) igual.modulos.push(numero); continue }
+            const id = base.criterios.some((x) => x.id === c.id) ? LETRAS.find((l) => !base.criterios.some((x) => x.id === l)) : c.id
+            base.criterios.push({ id, texto: c.texto, modulos: [numero] })
+        }
+        if (copiarGrupos) {
+            for (const g of gruposDoModulo(origem, mod.numero)) {
+                base.grupos.push({ ...g, id: idGrupo(numero, g.titulo), modulo: numero, discentes: [...g.discentes], lider: { ...g.lider } })
+            }
+        }
+    }
+    for (let i = 0; i < emBranco; i++) {
+        base.modulos.push({ numero: proximoLivre(1), turma: '', contexto: '', limitacoes: '' })
+    }
+    base.modulos.sort((a, b) => a.numero - b.numero)
+    base.criterios.sort((a, b) => a.id.localeCompare(b.id)).forEach((c) => c.modulos.sort((a, b) => a - b))
+    return base
+}

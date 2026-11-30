@@ -49,7 +49,7 @@ function exigir_(nivel, minimo) {
 // ---------------- Planilha ----------------
 var CABECALHOS = {
   Semestres: ['id', 'status', 'json', 'atualizadoEm'],
-  Avaliacoes: ['chave', 'semestreId', 'grupoId', 'professor', 'nota', 'json', 'atualizadoEm'],
+  Avaliacoes: ['chave', 'semestreId', 'grupoId', 'professor', 'nota', 'json', 'atualizadoEm', 'emailProfessor'],
   Envios: ['semestreId', 'grupoId', 'para', 'assunto', 'corpo', 'enviadoEm'],
 };
 function aba_(nome) {
@@ -97,17 +97,13 @@ function carregar_(nivel) {
   if (nivel < 2) semestres = semestres.filter(function (s) { return s.status !== 'rascunho'; });
   var avaliacoes = linhas_('Avaliacoes').filter(function (l) { return l[0]; }).map(function (l) {
     var a = JSON.parse(l[5]);
-    if (nivel < 1) delete a.sugestoes; // sugestões só para professores
+    if (nivel < 1) { delete a.sugestoes; delete a.emailProfessor; } // sugestões e e-mails só para professores
     return a;
   });
   var envios = nivel >= 2 ? linhas_('Envios').map(function (l) {
     return { semestreId: l[0], grupoId: l[1], para: l[2], assunto: l[3], enviadoEm: l[5], modo: 'email' };
   }) : [];
   return { semestres: semestres, avaliacoes: avaliacoes, envios: envios };
-}
-
-function chaveNome_(n) {
-  return String(n || '').trim().replace(/\s+/g, ' ').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
 function avaliar_(av) {
@@ -118,6 +114,8 @@ function avaliar_(av) {
     if (!grupo) throw new Error('Grupo não encontrado.');
     var professor = String(av.professor || '').trim().replace(/\s+/g, ' ');
     if (!professor) throw new Error('Informe o nome do professor(a).');
+    var email = String(av.emailProfessor || '').trim().toLowerCase();
+    if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(email)) throw new Error('Informe um e-mail válido do professor(a).');
     sem.criterios.forEach(function (c) {
       if (c.modulos.indexOf(grupo.modulo) >= 0 && [1, 2, 3, 4].indexOf(av.criterios && av.criterios[c.id]) < 0) {
         throw new Error('Escolha uma opção de 1 a 4 no item ' + c.id + ').');
@@ -126,14 +124,15 @@ function avaliar_(av) {
     if (typeof av.nota !== 'number' || av.nota < 0 || av.nota > 10) throw new Error('A nota deve ser de 0 a 10.');
 
     var limpo = {
-      semestreId: av.semestreId, grupoId: av.grupoId, professor: professor,
+      semestreId: av.semestreId, grupoId: av.grupoId, professor: professor, emailProfessor: email,
       criterios: av.criterios, nota: av.nota, sugestoes: String(av.sugestoes || ''),
       atualizadoEm: new Date().toISOString(),
     };
-    var chave = [av.semestreId, av.grupoId, chaveNome_(professor)].join('|');
+    // Uma avaliação por professor (identificado pelo e-mail) em cada grupo
+    var chave = [av.semestreId, av.grupoId, email].join('|');
     var sh = aba_('Avaliacoes');
     var valores = sh.getDataRange().getValues();
-    var linha = [chave, limpo.semestreId, limpo.grupoId, professor, limpo.nota, JSON.stringify(limpo), limpo.atualizadoEm];
+    var linha = [chave, limpo.semestreId, limpo.grupoId, professor, limpo.nota, JSON.stringify(limpo), limpo.atualizadoEm, email];
     for (var i = 1; i < valores.length; i++) {
       if (valores[i][0] === chave) { sh.getRange(i + 1, 1, 1, linha.length).setValues([linha]); return limpo; }
     }

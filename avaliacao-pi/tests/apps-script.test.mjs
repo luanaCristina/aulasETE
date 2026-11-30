@@ -38,7 +38,7 @@ function criarAmbiente({ admin = 'adm123', professor = 'prof123' } = {}) {
 }
 
 const avaliacao = (extra = {}) => ({
-    semestreId: '2026-2', grupoId: 'm1-safe-woman', professor: 'Luana Cristina',
+    semestreId: '2026-2', grupoId: 'm1-safe-woman', professor: 'Luana Cristina', emailProfessor: 'luana@escola.com',
     criterios: { a: 4, b: 4, c: 3, d: 4, e: 4 }, nota: 9.5, sugestoes: 'Parabéns', ...extra,
 })
 
@@ -57,10 +57,13 @@ test('avaliar exige chave de professor e grava uma linha por professor/grupo', (
     ctx.configurarPlanilha()
     assert.equal(post({ acao: 'avaliar', avaliacao: avaliacao() }).erro, 'Chave de professor(a) inválida.')
     assert.equal(post({ acao: 'avaliar', chave: 'prof123', avaliacao: avaliacao() }).ok, true)
-    assert.equal(post({ acao: 'avaliar', chave: 'prof123', avaliacao: avaliacao({ professor: 'luana  cristina', nota: 8 }) }).ok, true)
-    assert.equal(abas.Avaliacoes._dados.length, 2) // cabeçalho + 1 linha (substituiu)
+    assert.equal(post({ acao: 'avaliar', chave: 'prof123', avaliacao: avaliacao({ professor: 'Profª Luana', emailProfessor: 'LUANA@escola.com', nota: 8 }) }).ok, true)
+    assert.equal(abas.Avaliacoes._dados.length, 2) // cabeçalho + 1 linha (mesmo e-mail: substituiu)
+    assert.equal(post({ acao: 'avaliar', chave: 'prof123', avaliacao: avaliacao({ emailProfessor: 'outro@escola.com' }) }).ok, true)
+    assert.equal(abas.Avaliacoes._dados.length, 3)
+    assert.match(post({ acao: 'avaliar', chave: 'prof123', avaliacao: avaliacao({ emailProfessor: 'x' }) }).erro, /e-mail válido/)
     const r = post({ acao: 'carregar', chave: 'prof123' })
-    assert.equal(r.dados.avaliacoes[0].nota, 8)
+    assert.equal(r.dados.avaliacoes.find((x) => x.emailProfessor === 'luana@escola.com').nota, 8)
 })
 
 test('avaliar valida as opções 1 a 4, o item g no módulo 2 e a nota', () => {
@@ -81,6 +84,8 @@ test('público vê as notas, mas NÃO vê as sugestões nem os rascunhos', () =>
     const pub = post({ acao: 'carregar' }).dados
     assert.equal(pub.avaliacoes[0].nota, 9.5)
     assert.equal(pub.avaliacoes[0].sugestoes, undefined)
+    assert.equal(pub.avaliacoes[0].emailProfessor, undefined) // e-mail do professor não é público
+    assert.equal(post({ acao: 'carregar', chave: 'prof123' }).dados.avaliacoes[0].emailProfessor, 'luana@escola.com')
     assert.deepEqual(pub.semestres.map((s) => s.id), ['2026-2'])
     assert.equal(post({ acao: 'carregar', chave: 'prof123' }).dados.avaliacoes[0].sugestoes, 'Parabéns')
     assert.equal(post({ acao: 'carregar', chave: 'adm123' }).dados.semestres.length, 2)

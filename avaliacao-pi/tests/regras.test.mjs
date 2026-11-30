@@ -4,13 +4,15 @@ import { SEMESTRE_INICIAL } from '../js/dados-iniciais.js'
 import {
     criteriosDoModulo, gruposDoModulo, validarAvaliacao, salvarNaLista, resumoGrupo, ranking, publicar, visiveis,
     arquivados, validarSemestre, novoSemestreAPartirDe, mensagemLider, urlMailto, idGrupo, primeiroNome, soPrimeiroNome,
+    professoresDoSemestre, mediaSelecionados, novoSemestreDeModulos,
 } from '../js/regras.js'
 
 const sem = structuredClone(SEMESTRE_INICIAL)
 const av = (grupoId, professor, nota, valor = 3, extra = {}) => {
     const g = sem.grupos.find((x) => x.id === grupoId)
     const criterios = Object.fromEntries(criteriosDoModulo(sem, g.modulo).map((c) => [c.id, valor]))
-    return { semestreId: sem.id, grupoId, professor, criterios, nota, sugestoes: '', ...extra }
+    const emailProfessor = professor.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '') + '@escola.com'
+    return { semestreId: sem.id, grupoId, professor, emailProfessor, criterios, nota, sugestoes: '', ...extra }
 }
 
 test('dados do anexo: 5 grupos no módulo 1 e 5 no módulo 2', () => {
@@ -29,6 +31,7 @@ test('validação: exige professor, uma opção de 1 a 4 em cada item e nota de 
     assert.deepEqual(validarAvaliacao(sem, av('m1-safe-woman', 'Luana', 9)), [])
     const e = validarAvaliacao(sem, { semestreId: sem.id, grupoId: 'm2-guardalink', professor: ' ', criterios: { a: 4, b: 5 }, nota: 11 })
     assert.ok(e.includes('Informe o nome do professor(a).'))
+    assert.ok(e.includes('Informe um e-mail válido do professor(a).'))
     assert.ok(e.some((x) => x.includes('item b)')))  // 5 não é opção válida
     assert.ok(e.some((x) => x.includes('item g)')))  // g é obrigatório no módulo 2
     assert.ok(e.includes('A nota deve ser um número de 0 a 10.'))
@@ -37,12 +40,26 @@ test('validação: exige professor, uma opção de 1 a 4 em cada item e nota de 
     assert.equal(validarAvaliacao(sem, av('m1-safe-woman', 'Luana', NaN)).length, 1)
 })
 
-test('mesmo professor (sem diferença de acento/maiúscula) substitui a própria avaliação', () => {
-    let lista = salvarNaLista([], av('m1-safe-woman', 'Luana Cristina', 7))
-    lista = salvarNaLista(lista, av('m1-safe-woman', 'luana  cristina', 9))
-    lista = salvarNaLista(lista, av('m1-safe-woman', 'José', 8))
+test('o e-mail identifica o professor: mesmo e-mail substitui, e-mails diferentes somam', () => {
+    let lista = salvarNaLista([], av('m1-safe-woman', 'Luana Cristina', 7, 3, { emailProfessor: 'Luana@Escola.com' }))
+    lista = salvarNaLista(lista, av('m1-safe-woman', 'Profª Luana', 9, 3, { emailProfessor: ' luana@escola.com ' }))
+    lista = salvarNaLista(lista, av('m1-safe-woman', 'Luana Cristina', 8, 3, { emailProfessor: 'outra.luana@escola.com' }))
     assert.equal(lista.length, 2)
-    assert.equal(lista.find((a) => a.professor === 'luana cristina').nota, 9)
+    assert.equal(lista.find((a) => a.emailProfessor === 'luana@escola.com').nota, 9)
+    assert.equal(validarAvaliacao(sem, av('m1-safe-woman', 'Luana', 8, 3, { emailProfessor: 'sem-arroba' })).length, 1)
+})
+
+test('seleção de professores: lista do semestre e média só dos escolhidos', () => {
+    const lista = [av('m1-safe-woman', 'Ana', 10), av('m1-safe-woman', 'Bia', 7), av('m1-safe-woman', 'Caio', 4), av('m1-inclusitec', 'Bia', 6)]
+    const profs = professoresDoSemestre(sem, lista)
+    assert.deepEqual(profs.map((p) => p.nome), ['Ana', 'Bia', 'Caio'])
+    const r = ranking(sem, lista, 1).find((x) => x.grupo.id === 'm1-safe-woman')
+    assert.equal(r.notaMedia, 7)
+    assert.equal(mediaSelecionados(r, null), 7)
+    assert.equal(mediaSelecionados(r, [profs[0].chave, profs[1].chave]), 8.5)
+    assert.equal(mediaSelecionados(r, []), null)
+    const inc = ranking(sem, lista, 1).find((x) => x.grupo.id === 'm1-inclusitec')
+    assert.equal(mediaSelecionados(inc, [profs[0].chave]), null) // Ana não avaliou a Inclusitec
 })
 
 test('resumo do grupo: médias por critério, nota média e sugestões', () => {
@@ -139,7 +156,7 @@ test('mensagem para o líder traz nota, posição, critérios e sugestões', () 
     assert.match(m.corpo, /Nota final \(média dos professores\): 9,5/)
     assert.match(m.corpo, /Classificação no módulo: 1º lugar entre 5 grupos avaliados/)
     assert.match(m.corpo, /Média: 4 de 4 \(Excelente\)/)
-    assert.match(m.corpo, /• Luana: Ótimo CRUD/)
+    assert.match(m.corpo, /• Luana — nota 9,5\n    Sugestões: Ótimo CRUD/)
     assert.doesNotMatch(m.corpo, /CSS está refletindo/) // g não é do módulo 1
     assert.equal(urlMailto('a@b.com', 'Oi', 'x y'), 'mailto:a%40b.com?subject=Oi&body=x%20y')
 })
@@ -150,4 +167,52 @@ test('privacidade: só o primeiro nome dos discentes', () => {
     assert.equal(primeiroNome('  Ana Kalini Maria  '), 'Ana')
     const antigo = { ...sem, grupos: [{ ...sem.grupos[0], discentes: ['Maria Exemplo da Silva', ' '] }] }
     assert.deepEqual(soPrimeiroNome(antigo).grupos[0].discentes, ['Maria'])
+})
+
+test('mensagem para o líder só com os professores escolhidos', () => {
+    const g = sem.grupos.find((x) => x.id === 'm1-safe-woman')
+    const lista = [av('m1-safe-woman', 'Ana', 10, 4, { sugestoes: 'Excelente' }), av('m1-safe-woman', 'Bia', 6, 2, { sugestoes: 'Falta o GitHub' })]
+    const r = resumoGrupo(sem, g, lista)
+    const ana = r.professores.find((p) => p.professor === 'Ana').chave
+    const m = mensagemLider(sem, r, 1, 5, [ana])
+    assert.match(m.corpo, /• Ana — nota 10\n    Sugestões: Excelente/)
+    assert.doesNotMatch(m.corpo, /Falta o GitHub/)
+    assert.match(m.corpo, /Média dos professores selecionados \(Ana\): 10/)
+    assert.match(m.corpo, /Nota final \(média dos professores\): 8/)
+    const todos = mensagemLider(sem, r, 1, 5, null)
+    assert.match(todos.corpo, /Falta o GitHub/)
+    assert.doesNotMatch(todos.corpo, /selecionados/)
+})
+
+test('novo semestre a partir de módulos: Módulo 1 + Módulo 2 + 1 em branco = Módulos 1, 2 e 3', () => {
+    const n = novoSemestreDeModulos([sem], [{ semestreId: '2026-2', modulo: 1 }, { semestreId: '2026-2', modulo: 2 }], 1, 2027, 1)
+    assert.equal(n.id, '2027-1')
+    assert.equal(n.status, 'rascunho')
+    assert.deepEqual(n.modulos.map((m) => [m.numero, m.turma]), [[1, '1º U - DS'], [2, '2º U - DS'], [3, '']])
+    assert.equal(n.modulos[0].contexto, sem.modulos[0].contexto)
+    assert.deepEqual(n.criterios.map((c) => [c.id, c.modulos]), [['a', [1, 2]], ['b', [1, 2]], ['c', [1, 2]], ['d', [1, 2]], ['e', [1, 2]], ['g', [2]]])
+    assert.deepEqual(n.professores, sem.professores)
+    assert.equal(n.grupos.length, 0)
+    assert.deepEqual(validarSemestre(n, [sem], null), [])
+})
+
+test('novo semestre: só o módulo 2, com grupos; números repetidos ganham o próximo livre', () => {
+    const n = novoSemestreDeModulos([sem], [{ semestreId: '2026-2', modulo: 2 }], 0, 2027, 1, true)
+    assert.deepEqual(n.modulos.map((m) => m.numero), [2])
+    assert.equal(n.grupos.length, 5)
+    assert.ok(n.grupos.every((g) => g.modulo === 2 && g.id.startsWith('m2-')))
+    // o mesmo módulo de dois semestres diferentes
+    const outro = { ...structuredClone(sem), id: '2027-1', ano: 2027, periodo: 1, criterios: [{ id: 'a', texto: 'Tem testes?', modulos: [1] }] }
+    const d = novoSemestreDeModulos([sem, outro], [{ semestreId: '2026-2', modulo: 1 }, { semestreId: '2027-1', modulo: 1 }], 0, 2027, 2, true)
+    assert.deepEqual(d.modulos.map((m) => m.numero), [1, 2])
+    const testes = d.criterios.find((c) => c.texto === 'Tem testes?')
+    assert.notEqual(testes.id, 'a')     // letra "a" já estava em uso
+    assert.notEqual(testes.id, 'f')     // "f" fica para as sugestões
+    assert.deepEqual(testes.modulos, [2])
+    assert.equal(d.grupos.filter((g) => g.modulo === 2).length, 5)
+    assert.deepEqual(validarSemestre(d, [sem, outro], null), [])
+    // só em branco
+    const b = novoSemestreDeModulos([sem], [], 3, 2028, 1)
+    assert.deepEqual(b.modulos.map((m) => m.numero), [1, 2, 3])
+    assert.equal(b.criterios.length, 0)
 })

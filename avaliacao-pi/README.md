@@ -17,13 +17,13 @@ Formulário de avaliação dos Projetos Integradores por módulo, com relatório
 
 ## 📝 Como os professores avaliam
 
-1. Abra **Avaliar**, digite seu **nome** (fica salvo no navegador) e escolha o **Módulo 1** ou o **Módulo 2**.
+1. Abra **Avaliar**, digite seu **nome** e seu **e-mail** (ficam salvos no navegador) e escolha o módulo.
 2. Clique no grupo. Aparecem o **Título do PI**, a **Turma**, os **Discentes** e o link do **Resumo**.
 3. Em cada item, marque **uma única opção**: `1 - Insuficiente`, `2 - Regular`, `3 - Bom` ou `4 - Excelente`.
 4. Escreva as **sugestões e anotações** (item f) e a **nota de 0 a 10**.
 5. Clique em **Enviar avaliação**. O grupo passa a mostrar "✔ avaliado".
 
-Cada professor tem **uma avaliação por grupo**: enviar de novo substitui a anterior. A nota final do grupo é a **média das notas** dos professores.
+Cada professor tem **uma avaliação por grupo**: enviar de novo substitui a anterior. O **e-mail identifica o avaliador** (dois professores com o mesmo nome não se misturam) e não aparece para os alunos. A nota final do grupo é a **média das notas** de todos os professores.
 
 ### Itens avaliados
 
@@ -42,6 +42,9 @@ Cada professor tem **uma avaliação por grupo**: enviar de novo substitui a ant
 - **Módulo 1 (1º U - DS):** os arquivos `.ejs` foram usados para visualizar, criar, editar, ler e deletar os dados do cadastro, porque não houve acesso ao Postman. O banco foi o MongoDB porque não havia acesso ao MySQL.
 - **Módulo 2 (2º U - DS):** os arquivos `.ejs` foram usados no lugar do HTML para facilitar o CRUD, pelos mesmos motivos (sem Postman e sem MySQL → MongoDB).
 
+### Selecionar professores (Relatório e Dashboard)
+No topo do Relatório e do Dashboard aparecem os professores que já avaliaram. Desmarque quem não quer considerar: a coluna **Média selec.** mostra a média das notas só dos professores marcados. A classificação continua pela média de todos. Os botões **Todos** e **Nenhum** marcam e desmarcam tudo, e a escolha vale para as duas abas (e para o CSV).
+
 ### Ordem do ranking
 1. Maior **nota média**.
 2. Empate → maior **média dos critérios** (1 a 4).
@@ -54,8 +57,9 @@ Grupos ainda sem avaliação aparecem no fim, sem posição.
 
 1. Abra **Enviar ao líder** e escolha o grupo.
 2. Preencha o **nome** e o **e-mail do líder** (com a opção marcada, ficam guardados no grupo para a próxima vez).
-3. O **assunto** e a **mensagem** já vêm prontos: nota final, classificação, média de cada critério, sugestões de cada professor e os discentes. **Edite o que quiser.**
-4. Clique em **Enviar**.
+3. Na tabela **Professores que avaliaram este grupo** aparecem a nota e as sugestões de cada um. **Marque quem entra na mensagem.**
+4. O **assunto** e a **mensagem** já vêm prontos: nota final, classificação, média de cada critério, os discentes e, **para cada professor marcado**, a nota e as sugestões. Se nem todos estiverem marcados, entra também a média dos professores selecionados. **Edite o que quiser.**
+5. Clique em **Enviar**.
    - **Modo local:** abre o seu programa de e-mail (Gmail, Outlook…) com tudo preenchido. Confira e envie por lá.
    - **Modo compartilhado:** o e-mail sai direto pelo Gmail da conta dona da planilha (precisa da chave de coordenação).
 
@@ -65,14 +69,18 @@ Os envios ficam no **Histórico de envios**.
 
 ## ⚙️ Preparar o próximo semestre
 
-1. Em **Gerenciar semestres → Preparar um novo semestre**, escolha **ano**, **semestre** e de qual semestre copiar. Marque **Copiar também os grupos** se quiser partir dos grupos atuais.
-2. Clique em **Criar rascunho**. O editor permite preencher:
+1. Em **Gerenciar semestres → Preparar um novo semestre**, escolha **ano** e **semestre**.
+2. Em **Copiar de**, marque os **módulos** que quer reaproveitar, de **qualquer semestre já criado** (pode marcar vários). Cada módulo traz a turma, o contexto, as limitações, os critérios e os professores. Em **Módulos em branco**, informe quantos módulos novos e vazios quer acrescentar.
+   - Exemplo para o próximo semestre: marque **Módulo 1** e **Módulo 2** de 2026.2 e coloque **1** em branco → o rascunho terá **Módulos 1, 2 e 3**.
+   - Cada módulo mantém o número original quando está livre; os em branco ganham os próximos números.
+   - Marque **Copiar também os grupos dos módulos marcados** se quiser partir dos grupos atuais.
+3. Clique em **Criar rascunho**. O editor permite preencher:
    - **Dados gerais:** ano, semestre, título da avaliação, professores (um por linha);
    - **Módulos/turmas:** número, turma, **contexto** e **limitações**;
-   - **Critérios:** letra, pergunta e em quais módulos aparece (o campo de sugestões e a nota entram sempre);
+   - **Critérios:** letra, pergunta e em quais módulos aparece (o campo de sugestões e a nota entram sempre). Os quadradinhos de módulos se atualizam quando você adiciona ou remove um módulo: no módulo em branco, marque os critérios que valem para ele;
    - **Grupos:** módulo, turma, **título do PI**, **discentes** (um por linha), **resumo** (texto e/ou link do Drive) e líder (nome e e-mail).
-3. **Salvar** guarda como **rascunho** (não aparece para avaliação).
-4. Na lista, clique em **🚀 Publicar**.
+4. **Salvar** guarda como **rascunho** (não aparece para avaliação).
+5. Na lista, clique em **🚀 Publicar**.
 
 ### Regra dos 3 semestres visíveis
 - Ficam **visíveis no máximo 3** semestres publicados (no seletor "Semestre" do topo).
@@ -119,7 +127,7 @@ O selo no topo da página mostra o modo atual. **Para usar com mais de um profes
 10. Passe a `CHAVE_PROFESSOR` aos professores. Eles digitam a chave, clicam em **Entrar** e avaliam.
 
 **Quem vê o quê no modo compartilhado:**
-- **Sem chave** (alunos): semestres publicados e arquivados, notas, relatório e dashboard. **Não** veem as sugestões dos professores nem os rascunhos.
+- **Sem chave** (alunos): semestres publicados e arquivados, notas, relatório e dashboard. **Não** veem as sugestões nem os e-mails dos professores, nem os rascunhos.
 - **Chave de professor:** tudo acima + avaliar + ver as sugestões.
 - **Chave de coordenação:** tudo + criar, editar e publicar semestres + enviar e-mails + histórico de envios.
 
@@ -135,8 +143,8 @@ cd avaliacao-pi
 npm test
 ```
 
-20 testes com `node:test` (sem instalar nada):
-- `tests/regras.test.mjs`: dados do anexo, critérios por módulo, validação (uma opção de 1 a 4, nota de 0 a 10), substituição da avaliação do mesmo professor, médias, ranking com empate, regra dos 3 visíveis, novo semestre, mensagem do líder.
+26 testes com `node:test` (sem instalar nada):
+- `tests/regras.test.mjs`: dados do anexo, critérios por módulo, validação (e-mail do professor, uma opção de 1 a 4, nota de 0 a 10), substituição da avaliação pelo e-mail, média dos professores selecionados, novo semestre a partir de módulos (1 + 2 + em branco = 1, 2 e 3), médias, ranking com empate, regra dos 3 visíveis, novo semestre, mensagem do líder.
 - `tests/apps-script.test.mjs`: roda o `Codigo.gs` de verdade com uma planilha e um Gmail simulados (chaves, sugestões escondidas do público, publicar/arquivar, envio de e-mail).
 
 Se mudar os grupos em `js/dados-iniciais.js`, rode `npm run gerar-gs` para atualizar o `apps-script/SemestreInicial.gs`.

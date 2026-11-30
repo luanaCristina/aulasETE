@@ -6,7 +6,8 @@ import { armazenamento, lerChave, guardarChave } from './armazenamento.js'
 import {
     ESCALA, MAX_VISIVEIS, rotuloEscala, criteriosDoModulo, gruposDoModulo, moduloDoSemestre, validarAvaliacao,
     ranking, resumoGrupo, visiveis, arquivados, rascunhos, publicar, validarSemestre, idGrupo, idSemestre,
-    novoSemestreAPartirDe, mensagemLider, urlMailto, normalizarNome, ordemSemestre, mesmoNome, primeiroNome,
+    mensagemLider, urlMailto, normalizarNome, ordemSemestre, primeiroNome, mesmoProfessor, normalizarEmail,
+    professoresDoSemestre, mediaSelecionados, novoSemestreDeModulos,
 } from './regras.js'
 
 const $ = (s, el = document) => el.querySelector(s)
@@ -15,6 +16,7 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const fmt = (n, casas = 1) => (n === null || n === undefined ? '—' : n.toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: 2 }))
 const dataBr = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '')
 const CHAVE_PROF = 'avaliacaoPI:professor'
+const CHAVE_EMAIL = 'avaliacaoPI:emailProfessor'
 
 const estado = {
     dados: { semestres: [], avaliacoes: [], envios: [] },
@@ -24,6 +26,7 @@ const estado = {
     filtroRelatorio: 'todos',
     filtroDashboard: 'todos',
     filtroArquivado: 'todos',
+    profsSel: null, // null = todos os professores
     arquivadoId: '',
     editando: null, // { sem, idOriginal }
 }
@@ -103,8 +106,10 @@ function telaAvaliar(sem) {
     if (!mods.some((m) => m.numero === estado.modAvaliar)) estado.modAvaliar = mods[0]?.numero
     const mod = moduloDoSemestre(sem, estado.modAvaliar)
     const professor = localStorage.getItem(CHAVE_PROF) ?? ''
+    const email = localStorage.getItem(CHAVE_EMAIL) ?? ''
     const grupos = gruposDoModulo(sem, mod.numero)
-    const minhas = estado.dados.avaliacoes.filter((a) => a.semestreId === sem.id && mesmoNome(a.professor, professor))
+    const eu = { professor, emailProfessor: email }
+    const minhas = professor || email ? estado.dados.avaliacoes.filter((a) => a.semestreId === sem.id && mesmoProfessor(a, eu)) : []
     const feitos = grupos.filter((g) => minhas.some((a) => a.grupoId === g.id)).length
     const aberto = sem.status === 'publicado'
     return `
@@ -114,7 +119,10 @@ function telaAvaliar(sem) {
           <input id="professor" list="listaProfessores" value="${esc(professor)}" placeholder="Digite seu nome" required autocomplete="name">
           <datalist id="listaProfessores">${sem.professores.map((p) => `<option value="${esc(p)}">`).join('')}</datalist>
         </label>
-        <div class="pequeno muted">O nome fica salvo neste navegador. Cada professor(a) tem <strong>uma</strong> avaliação por grupo: enviar de novo substitui a anterior.</div>
+        <label class="campo">E-mail do professor(a)
+          <input id="emailProfessor" type="email" value="${esc(email)}" placeholder="nome@escola.pe.gov.br" required autocomplete="email">
+        </label>
+        <div class="pequeno muted">O nome e o e-mail ficam salvos neste navegador. O e-mail identifica o avaliador e não aparece para os alunos. Cada professor(a) tem <strong>uma</strong> avaliação por grupo: enviar de novo substitui a anterior.</div>
       </div>
     </div>
     <div class="chips" role="group" aria-label="Módulo">
@@ -175,9 +183,22 @@ function filtroModulos(sem, valor, nome) {
     </div>`
 }
 
+function filtroProfessores(sem) {
+    const profs = professoresDoSemestre(sem, estado.dados.avaliacoes)
+    if (!profs.length) return ''
+    const marcado = (k) => !estado.profsSel || estado.profsSel.includes(k)
+    const qtd = profs.filter((p) => marcado(p.chave)).length
+    return `<div class="cartao nao-imprimir filtro-profs"><div class="linha" style="align-items:center">
+      <strong style="flex:0 0 auto">Professores:</strong>
+      <span class="checks" style="flex:4">${profs.map((p) => `<label title="${esc(p.email)}"><input type="checkbox" data-prof="${esc(p.chave)}" ${marcado(p.chave) ? 'checked' : ''}> ${esc(p.professor ?? p.nome)}</label>`).join('')}</span>
+      <span style="flex:0 0 auto" class="acoes"><button type="button" class="btn sec mini" data-profs="todos">Todos</button><button type="button" class="btn sec mini" data-profs="nenhum">Nenhum</button></span>
+    </div><p class="pequeno muted" style="margin:6px 0 0">A coluna <strong>Média selec.</strong> mostra a média das notas só dos ${qtd} professor(es) marcado(s). A classificação continua pela média de todos.</p></div>`
+}
+const chavesSel = () => estado.profsSel
+
 function telaRelatorio(sem, filtro, nome) {
     const mods = filtro === 'todos' ? sem.modulos : sem.modulos.filter((m) => String(m.numero) === String(filtro))
-    return `${filtroModulos(sem, filtro, nome)}
+    return `${filtroModulos(sem, filtro, nome)}${filtroProfessores(sem)}
     <div class="acoes nao-imprimir" style="justify-content:flex-start;margin-top:0;margin-bottom:14px">
       <button class="btn sec mini" data-acao="imprimir">🖨 Imprimir / PDF</button>
       <button class="btn sec mini" data-acao="csv">⬇ Baixar CSV</button>
@@ -198,7 +219,7 @@ function blocoRelatorio(sem, m) {
           <div>Nota ${fmt(v[0].notaMedia)} · média dos critérios ${fmt(v[0].mediaCriterios)}</div></div></div>`
         : '<div class="alerta">Ainda não há avaliações neste módulo.</div>'}
       <div class="tabela-rolagem"><table>
-        <thead><tr><th>Pos.</th><th>Título do PI</th><th>Discentes</th>${crit.map((c) => `<th class="num" title="${esc(c.texto)}">${esc(c.id)})</th>`).join('')}<th class="num">Média 1–4</th><th class="num">Nota</th><th>Avaliações</th></tr></thead>
+        <thead><tr><th>Pos.</th><th>Título do PI</th><th>Discentes</th>${crit.map((c) => `<th class="num" title="${esc(c.texto)}">${esc(c.id)})</th>`).join('')}<th class="num">Média 1–4</th><th class="num">Nota</th><th class="num" title="Média das notas dos professores selecionados">Média selec.</th><th>Avaliações</th></tr></thead>
         <tbody>${r.map((x) => `<tr>
           <td class="pos">${x.posicao ? x.posicao + 'º' : '—'}</td>
           <td><strong>${esc(x.grupo.titulo)}</strong></td>
@@ -206,6 +227,7 @@ function blocoRelatorio(sem, m) {
           ${crit.map((c) => `<td class="num">${fmt(x.mediasCriterios[c.id])}</td>`).join('')}
           <td class="num">${fmt(x.mediaCriterios)}</td>
           <td class="num"><strong>${fmt(x.notaMedia)}</strong></td>
+          <td class="num">${fmt(mediaSelecionados(x, chavesSel()))}</td>
           <td class="pequeno avaliadores">${x.professores.map((p) => `${esc(p.professor)}: ${fmt(p.nota)}`).join('<br>') || '<span class="muted">nenhuma</span>'}</td>
         </tr>`).join('')}</tbody>
       </table></div>
@@ -215,11 +237,11 @@ function blocoRelatorio(sem, m) {
 function csvRelatorio(sem) {
     const esc2 = (v) => (/[",;\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? ''))
     const ids = [...new Set(sem.criterios.map((c) => c.id))]
-    const linhas = [['semestre', 'modulo', 'turma', 'posicao', 'titulo', 'discentes', ...ids.map((i) => 'media_' + i), 'media_1a4', 'nota_media', 'qtd_avaliacoes']]
+    const linhas = [['semestre', 'modulo', 'turma', 'posicao', 'titulo', 'discentes', ...ids.map((i) => 'media_' + i), 'media_1a4', 'nota_media', 'media_professores_selecionados', 'qtd_avaliacoes']]
     for (const m of sem.modulos) {
         for (const x of ranking(sem, estado.dados.avaliacoes, m.numero)) {
             linhas.push([sem.id, m.numero, m.turma, x.posicao ?? '', x.grupo.titulo, x.grupo.discentes.join(' / '),
-                ...ids.map((i) => x.mediasCriterios[i] ?? ''), x.mediaCriterios ?? '', x.notaMedia ?? '', x.avaliacoes])
+                ...ids.map((i) => x.mediasCriterios[i] ?? ''), x.mediaCriterios ?? '', x.notaMedia ?? '', mediaSelecionados(x, chavesSel()) ?? '', x.avaliacoes])
         }
     }
     return linhas.map((l) => l.map(esc2).join(',')).join('\n')
@@ -231,7 +253,7 @@ function telaDashboard(sem, filtro, nome) {
         ? [{ titulo: 'Geral — todos os módulos', lista: ranking(sem, estado.dados.avaliacoes, null), criterios: sem.criterios }]
         : (filtro === 'todos' ? sem.modulos : sem.modulos.filter((m) => String(m.numero) === String(filtro)))
             .map((m) => ({ titulo: `Módulo ${m.numero} — ${m.turma}`, lista: ranking(sem, estado.dados.avaliacoes, m.numero), criterios: criteriosDoModulo(sem, m.numero) }))
-    return `${filtroModulos(sem, filtro, nome)}
+    return `${filtroModulos(sem, filtro, nome)}${filtroProfessores(sem)}
       <div class="legenda">${ESCALA.map((e) => `<span><span class="nivel nivel-${e.valor}">${e.valor}</span> ${e.rotulo}</span>`).join('')}</div>
       ${blocos.map(blocoDashboard).join('')}`
 }
@@ -255,13 +277,13 @@ function blocoDashboard({ titulo, lista, criterios }) {
           <strong class="num">${fmt(x.notaMedia)}</strong></div>`).join('')}
       <h4 style="margin-top:18px">Avaliação de 1 a 4 por critério</h4>
       <div class="tabela-rolagem"><table>
-        <thead><tr><th>Pos.</th><th>Projeto</th>${criterios.map((c) => `<th class="num" title="${esc(c.texto)}">${esc(c.id)})</th>`).join('')}<th class="num">Média</th><th class="num">Nota</th></tr></thead>
+        <thead><tr><th>Pos.</th><th>Projeto</th>${criterios.map((c) => `<th class="num" title="${esc(c.texto)}">${esc(c.id)})</th>`).join('')}<th class="num">Média</th><th class="num">Nota</th><th class="num" title="Média das notas dos professores selecionados">Média selec.</th></tr></thead>
         <tbody>${lista.map((x) => `<tr><td class="pos">${x.posicao ? (medalhas[x.posicao - 1] ?? x.posicao + 'º') : '—'}</td><td>${esc(x.grupo.titulo)}</td>
           ${criterios.map((c) => {
               const v = x.mediasCriterios[c.id]
               return `<td class="num">${v === undefined ? '<span class="muted">n/a</span>' : `<span class="nivel nivel-${v === null ? 0 : Math.round(v)}" title="${v === null ? 'sem avaliação' : rotuloEscala(Math.round(v))}">${fmt(v)}</span>`}</td>`
           }).join('')}
-          <td class="num">${fmt(x.mediaCriterios)}</td><td class="num"><strong>${fmt(x.notaMedia)}</strong></td></tr>`).join('')}</tbody>
+          <td class="num">${fmt(x.mediaCriterios)}</td><td class="num"><strong>${fmt(x.notaMedia)}</strong></td><td class="num">${fmt(mediaSelecionados(x, chavesSel()))}</td></tr>`).join('')}</tbody>
       </table></div>
       <p class="pequeno muted">${criterios.map((c) => `${esc(c.id)}) ${esc(c.texto)}`).join(' · ')}</p>
     </div>`
@@ -273,7 +295,7 @@ function telaEnviar(sem) {
     const envios = estado.dados.envios.filter((e) => e.semestreId === sem.id).sort((a, b) => b.enviadoEm.localeCompare(a.enviadoEm))
     const local = armazenamento.modo === 'local'
     return `
-    <div class="alerta info">Escolha o grupo: a mensagem já vem preenchida com a nota, a classificação, as médias e as sugestões dos professores. <strong>Tudo pode ser editado</strong> antes de enviar.
+    <div class="alerta info">Escolha o grupo: marque os professores e a mensagem já vem preenchida com a nota, a classificação, as médias e a nota e as sugestões de cada professor escolhido. <strong>Tudo pode ser editado</strong> antes de enviar.
       ${local ? '<br>No modo local, o botão Enviar abre o seu programa de e-mail com a mensagem pronta.' : '<br>O envio exige a chave de <strong>coordenação</strong> e sai pelo Gmail da conta dona da planilha.'}</div>
     <form class="cartao" id="formEnvio" novalidate>
       <div class="linha">
@@ -281,6 +303,7 @@ function telaEnviar(sem) {
         <label class="campo">Nome do líder da equipe<input name="liderNome" id="liderNome" placeholder="Ex.: Alice Vitória"></label>
         <label class="campo">E-mail do líder<input name="liderEmail" id="liderEmail" type="email" placeholder="lider@email.com" required></label>
       </div>
+      <div id="envioProfs" style="margin-top:12px"></div>
       <label class="campo" style="margin-top:12px">Assunto<input name="assunto" id="envioAssunto" required></label>
       <label class="campo" style="margin-top:12px">Mensagem<textarea name="corpo" id="envioCorpo" rows="22" required style="font-family:ui-monospace,Menlo,monospace;font-size:.85rem"></textarea></label>
       <label class="checks" style="margin-top:8px"><input type="checkbox" id="salvarLider" checked> Guardar nome e e-mail do líder neste grupo</label>
@@ -298,13 +321,30 @@ function telaEnviar(sem) {
     </div>`
 }
 
+// Lista os professores que avaliaram o grupo, com nota e sugestões, para escolher quem entra na mensagem
+function desenharProfsEnvio(sem) {
+    const g = sem.grupos.find((x) => x.id === $('#envioGrupo').value)
+    const r = resumoGrupo(sem, g, estado.dados.avaliacoes)
+    $('#envioProfs').innerHTML = r.professores.length
+        ? `<strong>Professores que avaliaram este grupo</strong> <span class="pequeno muted">(marque quem entra na mensagem)</span>
+          <div class="tabela-rolagem"><table style="margin-top:6px"><thead><tr><th></th><th>Professor(a)</th><th class="num">Nota</th><th>Sugestões e anotações</th></tr></thead><tbody>
+          ${r.professores.map((p) => `<tr><td><input type="checkbox" class="prof-envio" value="${esc(p.chave)}" checked aria-label="Incluir ${esc(p.professor)}"></td>
+            <td>${esc(p.professor)}${p.email ? `<div class="pequeno muted">${esc(p.email)}</div>` : ''}</td><td class="num">${fmt(p.nota)}</td>
+            <td class="pequeno">${p.sugestoes ? esc(p.sugestoes) : '<span class="muted">sem sugestões</span>'}</td></tr>`).join('')}
+          </tbody></table></div>`
+        : '<div class="alerta">Este grupo ainda não foi avaliado.</div>'
+    $$('.prof-envio').forEach((c) => c.addEventListener('change', () => preencherMensagem(sem)))
+}
+
 function preencherMensagem(sem) {
     const g = sem.grupos.find((x) => x.id === $('#envioGrupo').value)
     if (!g) return
     const lista = ranking(sem, estado.dados.avaliacoes, g.modulo)
     const r = lista.find((x) => x.grupo.id === g.id)
     const nome = normalizarNome($('#liderNome').value) || g.lider?.nome || ''
-    const msg = mensagemLider(sem, { ...r, grupo: { ...g, lider: { ...g.lider, nome } } }, r.posicao, lista.filter((x) => x.posicao).length)
+    const caixas = $$('.prof-envio')
+    const chaves = caixas.length ? caixas.filter((c) => c.checked).map((c) => c.value) : null
+    const msg = mensagemLider(sem, { ...r, grupo: { ...g, lider: { ...g.lider, nome } } }, r.posicao, lista.filter((x) => x.posicao).length, chaves)
     $('#envioAssunto').value = msg.assunto
     $('#envioCorpo').value = msg.corpo
     if (armazenamento.modo === 'compartilhado' && !lerChave()) {
@@ -340,16 +380,24 @@ function telaGerenciar() {
           </div></td></tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhum semestre.</td></tr>'}</tbody>
       </table></div>
     </div>
-    <form class="cartao" id="formNovo">
+    <form class="cartao" id="formNovo" novalidate>
       <h3>Preparar um novo semestre</h3>
-      <p class="pequeno muted">Cria um <strong>rascunho</strong> copiando critérios, contexto, limitações e professores do semestre base. Edite os grupos e depois clique em Publicar.</p>
+      <p class="pequeno muted">Cria um <strong>rascunho</strong>. Marque os <strong>módulos</strong> que quer copiar (de qualquer semestre: vêm a turma, o contexto, as limitações, os critérios e os professores) e quantos <strong>módulos em branco</strong> quer acrescentar. Ex.: Módulo 1 + Módulo 2 do semestre atual + 1 em branco = Módulos 1, 2 e 3.</p>
       <div class="linha">
         <label class="campo">Ano<input type="number" name="ano" min="2000" max="2100" value="${anoSug}" required></label>
         <label class="campo">Semestre<select name="periodo"><option value="1" ${perSug === 1 ? 'selected' : ''}>1º semestre</option><option value="2" ${perSug === 2 ? 'selected' : ''}>2º semestre</option></select></label>
-        <label class="campo">Copiar de<select name="base">${todos.map((s) => `<option value="${esc(s.id)}">${esc(s.titulo)}</option>`).join('')}<option value="">(em branco)</option></select></label>
-        <label class="checks"><input type="checkbox" name="copiarGrupos"> Copiar também os grupos</label>
-        <button class="btn" type="submit">➕ Criar rascunho</button>
+        <label class="campo">Módulos em branco<input type="number" name="emBranco" min="0" max="9" value="${todos.length ? 0 : 1}"></label>
       </div>
+      <fieldset style="border:1px solid var(--border);border-radius:10px;padding:10px 14px;margin-top:12px">
+        <legend class="pequeno">Copiar de (pode marcar vários)</legend>
+        ${todos.map((s, i) => `<div class="checks" style="margin:4px 0"><strong style="min-width:230px">${esc(s.titulo)}</strong>
+          ${s.modulos.map((m) => `<label><input type="checkbox" name="fonte" value="${esc(s.id)}|${m.numero}" ${i === 0 ? 'checked' : ''}> Módulo ${m.numero}${m.turma ? ' · ' + esc(m.turma) : ''} <span class="muted">(${gruposDoModulo(s, m.numero).length} grupos)</span></label>`).join('')}</div>`).join('') || '<p class="muted pequeno">Nenhum semestre criado ainda: use módulos em branco.</p>'}
+      </fieldset>
+      <div class="linha" style="margin-top:10px">
+        <label class="checks"><input type="checkbox" name="copiarGrupos"> Copiar também os grupos dos módulos marcados</label>
+        <button class="btn" type="submit" style="flex:0 0 auto">➕ Criar rascunho</button>
+      </div>
+      <p class="erros alerta erro" hidden></p>
     </form>
     <div class="cartao nao-imprimir">
       <h3>Cópia de segurança</h3>
@@ -361,9 +409,6 @@ function telaGerenciar() {
     </div>`
 }
 
-function semestreEmBranco(ano, periodo) {
-    return novoSemestreAPartirDe({ professores: [], criterios: [], modulos: [{ numero: 1, turma: '', contexto: '', limitacoes: '' }], grupos: [] }, ano, periodo)
-}
 
 function telaEditor(sem, idOriginal) {
     const linhasTexto = (arr) => esc(arr.join('\n'))
@@ -499,25 +544,34 @@ function mostrarErros(form, erros) {
 }
 function ligarFiltros(alvo) {
     $$('[data-filtro]', alvo).forEach((b) => b.addEventListener('click', () => { estado[b.dataset.filtro] = b.dataset.valor; desenhar() }))
+    $$('[data-prof]', alvo).forEach((c) => c.addEventListener('change', () => {
+        const todas = $$('[data-prof]', alvo)
+        const marcadas = todas.filter((x) => x.checked).map((x) => x.dataset.prof)
+        estado.profsSel = marcadas.length === todas.length ? null : marcadas
+        desenhar()
+    }))
+    $$('[data-profs]', alvo).forEach((b) => b.addEventListener('click', () => { estado.profsSel = b.dataset.profs === 'todos' ? null : []; desenhar() }))
 }
 
 const ligar = {
     avaliar(alvo) {
         const sem = semAtual()
         $('#professor', alvo).addEventListener('change', (e) => { localStorage.setItem(CHAVE_PROF, normalizarNome(e.target.value)); desenhar() })
+        $('#emailProfessor', alvo).addEventListener('change', (e) => { localStorage.setItem(CHAVE_EMAIL, normalizarEmail(e.target.value)); desenhar() })
         $$('[data-mod]', alvo).forEach((b) => b.addEventListener('click', () => { estado.modAvaliar = Number(b.dataset.mod); desenhar() }))
         $$('.form-av', alvo).forEach((form) => form.addEventListener('submit', async (e) => {
             e.preventDefault()
             const grupoId = form.closest('[data-grupo]').dataset.grupo
             const grupo = sem.grupos.find((g) => g.id === grupoId)
             const professor = normalizarNome($('#professor').value)
+            const emailProfessor = normalizarEmail($('#emailProfessor').value)
             const criterios = {}
             for (const c of criteriosDoModulo(sem, grupo.modulo)) {
                 const marcado = $(`input[name="${CSS.escape(c.id)}"]:checked`, form)
                 if (marcado) criterios[c.id] = Number(marcado.value)
             }
             const notaTxt = form.nota.value.replace(',', '.')
-            const av = { semestreId: sem.id, grupoId, professor, criterios, nota: notaTxt === '' ? NaN : Number(notaTxt), sugestoes: form.sugestoes?.value ?? '' }
+            const av = { semestreId: sem.id, grupoId, professor, emailProfessor, criterios, nota: notaTxt === '' ? NaN : Number(notaTxt), sugestoes: form.sugestoes?.value ?? '' }
             const erros = validarAvaliacao(sem, av)
             mostrarErros(form, erros)
             if (erros.length) return
@@ -525,6 +579,7 @@ const ligar = {
             botao.disabled = true
             try {
                 localStorage.setItem(CHAVE_PROF, professor)
+                localStorage.setItem(CHAVE_EMAIL, emailProfessor)
                 await armazenamento.salvarAvaliacao(av)
                 avisar(`Avaliação de "${grupo.titulo}" enviada. Nota ${fmt(av.nota)}.`)
                 await recarregar()
@@ -547,6 +602,7 @@ const ligar = {
             const g = sem.grupos.find((x) => x.id === selGrupo.value)
             $('#liderNome', alvo).value = g?.lider?.nome ?? ''
             $('#liderEmail', alvo).value = g?.lider?.email ?? ''
+            desenharProfsEnvio(sem)
             preencherMensagem(sem)
         }
         selGrupo.addEventListener('change', carregarGrupo)
@@ -619,8 +675,10 @@ const ligar = {
             const ano = Number(f.ano.value)
             const periodo = Number(f.periodo.value)
             if (semPorId(idSemestre(ano, periodo))) { avisar(`Já existe o semestre ${idSemestre(ano, periodo)}. Use Editar.`, true); return }
-            const base = semPorId(f.base.value)
-            const sem = base ? novoSemestreAPartirDe(base, ano, periodo, f.copiarGrupos.checked) : semestreEmBranco(ano, periodo)
+            const fontes = $$('[name=fonte]:checked', f).map((c) => { const [semestreId, modulo] = c.value.split('|'); return { semestreId, modulo: Number(modulo) } })
+            const emBranco = Math.max(0, Math.min(9, Number(f.emBranco.value) || 0))
+            if (!fontes.length && !emBranco) { mostrarErros(f, ['Marque pelo menos um módulo para copiar ou informe módulos em branco.']); return }
+            const sem = novoSemestreDeModulos(estado.dados.semestres, fontes, emBranco, ano, periodo, f.copiarGrupos.checked)
             estado.editando = { sem, idOriginal: null }
             desenhar()
         })
@@ -642,12 +700,27 @@ function ligarEditor(alvo) {
     const form = $('#formEditor', alvo)
     const { idOriginal } = estado.editando
     const modulosAtuais = () => lerEditor(form, estado.editando.sem).modulos
+    // Os critérios mostram um checkbox por módulo: refaz quando os módulos mudam
+    const atualizarChecks = () => {
+        const nums = [...new Set(modulosAtuais().map((m) => m.numero).filter(Boolean))].sort((a, b) => a - b)
+        $$('[data-item="criterio"]', form).forEach((el) => {
+            const marcados = $$('[name=mod]:checked', el).map((c) => Number(c.value))
+            $('.checks', el).innerHTML = 'Módulos: ' + nums.map((n) => `<label><input type="checkbox" name="mod" value="${n}" ${marcados.includes(n) ? 'checked' : ''}> ${n}</label>`).join('')
+        })
+    }
+    form.addEventListener('change', (e) => { if (e.target.name === 'numero') atualizarChecks() })
     form.addEventListener('click', (e) => {
         const acao = e.target.dataset.acao
-        if (acao === 'remover') e.target.closest('.item-editor').remove()
+        if (acao === 'remover') {
+            const item = e.target.closest('.item-editor')
+            const eraModulo = item.dataset.item === 'modulo'
+            item.remove()
+            if (eraModulo) atualizarChecks()
+        }
         if (acao === 'addModulo') {
             const prox = Math.max(0, ...modulosAtuais().map((m) => m.numero)) + 1
             $('#listaModulos').insertAdjacentHTML('beforeend', itemModulo({ numero: prox, turma: '', contexto: '', limitacoes: '' }))
+            atualizarChecks()
         }
         if (acao === 'addCriterio') {
             const usadas = $$('[data-item="criterio"] [name=id]', form).map((i) => i.value)
