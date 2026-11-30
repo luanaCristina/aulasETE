@@ -2,7 +2,7 @@
 // Tela da Avaliação do PI: abas Avaliar, Relatório, Dashboard,
 // Enviar ao líder, Gerenciar semestres e Arquivados.
 // ============================================================
-import { armazenamento, lerChave, guardarChave } from './armazenamento.js'
+import { armazenamento, configurado } from './armazenamento.js'
 import {
     ESCALA, MAX_VISIVEIS, rotuloEscala, criteriosDoModulo, gruposDoModulo, moduloDoSemestre, validarAvaliacao,
     ranking, resumoGrupo, visiveis, arquivados, rascunhos, publicar, validarSemestre, idGrupo, idSemestre,
@@ -19,7 +19,7 @@ const CHAVE_PROF = 'avaliacaoPI:professor'
 const CHAVE_EMAIL = 'avaliacaoPI:emailProfessor'
 
 const estado = {
-    dados: { semestres: [], avaliacoes: [], envios: [] },
+    dados: { sessao: { papel: 'visitante' }, semestres: [], avaliacoes: [], envios: [] },
     semId: null,
     aba: 'avaliar',
     modAvaliar: null,
@@ -53,6 +53,9 @@ async function recarregar() {
     if (!vis.some((s) => s.id === estado.semId)) estado.semId = vis[0]?.id ?? null
     desenhar()
 }
+const sessao = () => estado.dados.sessao ?? { papel: 'visitante' }
+const ehAdmin = () => sessao().papel === 'admin'
+const podeAvaliar = (sem) => ehAdmin() || (sessao().papel === 'professor' && sessao().semestreId === sem.id)
 const semAtual = () => estado.dados.semestres.find((s) => s.id === estado.semId) ?? null
 const semPorId = (id) => estado.dados.semestres.find((s) => s.id === id) ?? null
 
@@ -64,14 +67,13 @@ function desenharTopo() {
         : '<option value="">Nenhum semestre publicado</option>'
     const sem = semAtual()
     $('#tituloSemestre').textContent = sem ? `${sem.titulo} · ${sem.modulos.map((m) => m.turma).join(' e ')}` : 'Nenhum semestre publicado. Crie um em "Gerenciar semestres".'
-    const local = armazenamento.modo === 'local'
     const selo = $('#seloModo')
-    selo.className = 'selo ' + armazenamento.modo
-    selo.textContent = local ? '● Modo local (só neste navegador)' : '● Modo compartilhado'
-    selo.title = local ? 'Os dados ficam neste navegador. Para juntar as avaliações de todos os professores, ative o modo compartilhado (README).' : 'Dados na planilha Google compartilhada.'
-    $('#areaChave').hidden = local
-    $('#botaoChave').textContent = lerChave() ? 'Sair' : 'Entrar'
-    $('#campoChave').hidden = !!lerChave()
+    const ses = sessao()
+    selo.className = 'selo ' + (configurado ? 'compartilhado' : 'local')
+    selo.textContent = !configurado ? '● Servidor não configurado'
+        : ses.papel === 'admin' ? '● Coordenação'
+        : ses.papel === 'professor' ? `● Professor(a) · ${ses.semestreId}` : '● Visitante'
+    $('#botaoSair').hidden = ses.papel === 'visitante'
     $$('.abas button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.aba === estado.aba)))
     $$('.aba').forEach((s) => { s.hidden = s.id !== 'aba-' + estado.aba })
 }
@@ -89,8 +91,62 @@ function desenhar() {
         arquivados: telaArquivados,
     }[estado.aba]
     const alvo = $('#aba-' + estado.aba)
-    alvo.innerHTML = fn()
-    ligar[estado.aba]?.(alvo)
+    if (!configurado) {
+        alvo.innerHTML = '<div class="alerta erro"><strong>Servidor da avaliação não configurado.</strong> A coordenação precisa publicar o servidor e colocar o endereço em <code>avaliacao-pi/js/config.js</code> (veja <code>avaliacao-pi/servidor/README.md</code>).</div>'
+        return
+    }
+    // Avaliar exige o código de acesso do semestre; Enviar e Gerenciar exigem a senha da coordenação
+    const bloqueio = estado.aba === 'avaliar' && sem && !podeAvaliar(sem) ? telaCodigo(sem)
+        : ['enviar', 'gerenciar'].includes(estado.aba) && !ehAdmin() ? telaSenha() : ''
+    alvo.innerHTML = bloqueio || fn()
+    if (bloqueio) ligarAcesso(alvo)
+    else ligar[estado.aba]?.(alvo)
+}
+
+// ================= ACESSO =================
+function telaCodigo(sem) {
+    const outro = sessao().papel === 'professor' ? `<p class="pequeno">Seu código atual é do semestre <strong>${esc(sessao().semestreId)}</strong>. Para avaliar <strong>${esc(sem.titulo)}</strong>, use o código deste semestre.</p>` : ''
+    return `<form class="cartao destaque acesso" id="formCodigo" novalidate>
+      <h3>🔑 Acesso dos professores</h3>
+      <p>Para avaliar <strong>${esc(sem.titulo)}</strong>, digite o <strong>código de acesso</strong> que a coordenação enviou para você.</p>${outro}
+      <div class="linha">
+        <label class="campo">Código de acesso<input name="codigo" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="PI-${esc(sem.id)}-XXXX-XXXX" required></label>
+        <button class="btn" type="submit" style="flex:0 0 auto">Entrar</button>
+      </div>
+      <p class="erros alerta erro" hidden></p>
+      <p class="pequeno muted">Coordenação? Entre em <a href="#gerenciar" data-ir="gerenciar">⚙️ Gerenciar semestres</a> com a sua senha.</p>
+    </form>`
+}
+function telaSenha() {
+    return `<form class="cartao destaque acesso" id="formSenha" novalidate>
+      <h3>🔒 Área da coordenação</h3>
+      <p>Criar, editar e publicar avaliações, gerar os códigos de acesso e enviar resultados aos líderes exige a senha da coordenação.</p>
+      <div class="linha">
+        <label class="campo">Senha da coordenação<input name="senha" type="password" autocomplete="current-password" required></label>
+        <button class="btn" type="submit" style="flex:0 0 auto">Entrar</button>
+      </div>
+      <p class="erros alerta erro" hidden></p>
+    </form>`
+}
+function ligarAcesso(alvo) {
+    $$('[data-ir]', alvo).forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); irPara(a.dataset.ir) }))
+    const enviar = async (form, fn, ok) => {
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault()
+            const botao = $('button[type=submit]', form)
+            botao.disabled = true
+            try { const r = await fn(); await recarregar(); avisar(ok(r)) } catch (err) { mostrarErros(form, [err.message]); botao.disabled = false }
+        })
+    }
+    const fc = $('#formCodigo', alvo)
+    if (fc) enviar(fc, () => armazenamento.entrarProfessor(fc.codigo.value), (r) => { estado.semId = r.semestreId; return `Acesso liberado para avaliar o semestre ${r.semestreId}.` })
+    const fs = $('#formSenha', alvo)
+    if (fs) enviar(fs, () => armazenamento.entrarCoordenacao(fs.senha.value), () => 'Entrou como coordenação.')
+}
+function irPara(aba) {
+    estado.aba = aba
+    history.replaceState(null, '', '#' + aba)
+    desenhar()
 }
 
 // ================= ABA: AVALIAR =================
@@ -142,7 +198,7 @@ function formGrupo(sem, g, minha, aberto) {
     const itens = itensDoFormulario(sem, g.modulo)
     const linhas = itens.map((c) => (c.tipo === 'escala'
         ? `<tr><td class="letra">${esc(c.id)})</td><td>${esc(c.texto)}</td>
-            ${ESCALA.map((e) => `<td class="op"><label><input type="radio" name="${esc(c.id)}" value="${e.valor}" required ${minha?.criterios?.[c.id] === e.valor ? 'checked' : ''} ${aberto ? '' : 'disabled'}>${e.valor}</label></td>`).join('')}</tr>`
+            ${ESCALA.map((e) => `<td class="op"><label data-rotulo="${e.rotulo}"><input type="radio" name="${esc(c.id)}" value="${e.valor}" required ${minha?.criterios?.[c.id] === e.valor ? 'checked' : ''} ${aberto ? '' : 'disabled'}>${e.valor}</label></td>`).join('')}</tr>`
         : `<tr><td class="letra">${esc(c.id)})</td><td colspan="5"><label class="campo">${esc(c.texto)}
             <textarea name="sugestoes" rows="3" placeholder="O que está bom, o que falta, próximos passos…" ${aberto ? '' : 'disabled'}>${esc(minha?.sugestoes ?? '')}</textarea></label></td></tr>`)).join('')
     return `
@@ -166,7 +222,7 @@ function formGrupo(sem, g, minha, aberto) {
               <input type="number" name="nota" min="0" max="10" step="0.1" required value="${minha ? esc(minha.nota) : ''}" ${aberto ? '' : 'disabled'}>
             </label>
             <button class="btn" type="submit" ${aberto ? '' : 'disabled'}>${minha ? 'Atualizar avaliação' : 'Enviar avaliação'}</button>
-            ${minha ? `<span class="pequeno muted">Última atualização: ${esc(dataBr(minha.atualizadoEm))}</span>` : ''}
+            ${minha ? `<span class="pequeno muted">Enviada em ${esc(dataBr(minha.criadoEm ?? minha.atualizadoEm))}${minha.criadoEm && minha.atualizadoEm !== minha.criadoEm ? ` · atualizada em ${esc(dataBr(minha.atualizadoEm))}` : ''}</span>` : ''}
           </div>
           <p class="erros alerta erro" hidden></p>
         </form>
@@ -228,7 +284,7 @@ function blocoRelatorio(sem, m) {
           <td class="num">${fmt(x.mediaCriterios)}</td>
           <td class="num"><strong>${fmt(x.notaMedia)}</strong></td>
           <td class="num">${fmt(mediaSelecionados(x, chavesSel()))}</td>
-          <td class="pequeno avaliadores">${x.professores.map((p) => `${esc(p.professor)}: ${fmt(p.nota)}`).join('<br>') || '<span class="muted">nenhuma</span>'}</td>
+          <td class="pequeno avaliadores">${x.professores.map((p) => `${esc(p.professor)}: <strong>${fmt(p.nota)}</strong>${p.atualizadoEm ? `<br><span class="muted">${esc(dataBr(p.atualizadoEm))}</span>` : ''}`).join('<br>') || '<span class="muted">nenhuma</span>'}</td>
         </tr>`).join('')}</tbody>
       </table></div>
     </div>`
@@ -293,10 +349,9 @@ function blocoDashboard({ titulo, lista, criterios }) {
 function telaEnviar(sem) {
     const opcoes = sem.modulos.map((m) => `<optgroup label="Módulo ${m.numero} — ${esc(m.turma)}">${gruposDoModulo(sem, m.numero).map((g) => `<option value="${esc(g.id)}">${esc(g.titulo)}</option>`).join('')}</optgroup>`).join('')
     const envios = estado.dados.envios.filter((e) => e.semestreId === sem.id).sort((a, b) => b.enviadoEm.localeCompare(a.enviadoEm))
-    const local = armazenamento.modo === 'local'
     return `
     <div class="alerta info">Escolha o grupo: marque os professores e a mensagem já vem preenchida com a nota, a classificação, as médias e a nota e as sugestões de cada professor escolhido. <strong>Tudo pode ser editado</strong> antes de enviar.
-      ${local ? '<br>No modo local, o botão Enviar abre o seu programa de e-mail com a mensagem pronta.' : '<br>O envio exige a chave de <strong>coordenação</strong> e sai pelo Gmail da conta dona da planilha.'}</div>
+      <br>O botão Enviar abre o seu programa de e-mail com a mensagem pronta, e o envio fica registrado com data e hora.</div>
     <form class="cartao" id="formEnvio" novalidate>
       <div class="linha">
         <label class="campo">Grupo<select name="grupo" id="envioGrupo">${opcoes}</select></label>
@@ -316,7 +371,7 @@ function telaEnviar(sem) {
     </form>
     <div class="cartao"><h3>Histórico de envios</h3>
       ${envios.length ? `<table><thead><tr><th>Quando</th><th>Grupo</th><th>Para</th><th>Como</th></tr></thead><tbody>
-        ${envios.map((e) => `<tr><td>${esc(dataBr(e.enviadoEm))}</td><td>${esc(sem.grupos.find((g) => g.id === e.grupoId)?.titulo ?? e.grupoId)}</td><td>${esc(e.para)}</td><td>${e.modo === 'email' ? 'E-mail enviado' : 'Aberto no programa de e-mail'}</td></tr>`).join('')}
+        ${envios.map((e) => `<tr><td>${esc(dataBr(e.enviadoEm))}</td><td>${esc(sem.grupos.find((g) => g.id === e.grupoId)?.titulo ?? e.grupoId)}</td><td>${esc(e.para)}</td><td>Aberto no programa de e-mail</td></tr>`).join('')}
       </tbody></table>` : '<p class="muted">Nenhum envio ainda.</p>'}
     </div>`
 }
@@ -347,9 +402,6 @@ function preencherMensagem(sem) {
     const msg = mensagemLider(sem, { ...r, grupo: { ...g, lider: { ...g.lider, nome } } }, r.posicao, lista.filter((x) => x.posicao).length, chaves)
     $('#envioAssunto').value = msg.assunto
     $('#envioCorpo').value = msg.corpo
-    if (armazenamento.modo === 'compartilhado' && !lerChave()) {
-        $('#envioCorpo').value += '\n\n[Atenção: entre com a chave para incluir as sugestões dos professores.]'
-    }
 }
 
 // ================= ABA: GERENCIAR SEMESTRES =================
@@ -360,17 +412,22 @@ function telaGerenciar() {
     const hoje = new Date()
     const anoSug = hoje.getMonth() >= 6 ? hoje.getFullYear() + 1 : hoje.getFullYear()
     const perSug = hoje.getMonth() >= 6 ? 1 : 2
-    const local = armazenamento.modo === 'local'
     return `
     <div class="alerta info">Ficam <strong>visíveis no máximo ${MAX_VISIVEIS} semestres</strong>. Ao publicar um novo quando já houver ${MAX_VISIVEIS} visíveis, o mais antigo vai para <strong>🗄 Arquivados</strong> (os dados não são apagados). Visíveis agora: ${vis.length} de ${MAX_VISIVEIS}.
-      ${local ? '' : '<br>Criar, editar e publicar exige a chave de <strong>coordenação</strong>.'}</div>
+      <br>Cada avaliação tem o seu <strong>código de acesso</strong>: envie aos professores. Gerar um código novo invalida o anterior.</div>
     <div class="cartao">
       <h3>Semestres</h3>
       <div class="tabela-rolagem"><table>
-        <thead><tr><th>Semestre</th><th>Título</th><th>Situação</th><th class="num">Grupos</th><th class="num">Avaliações</th><th>Ações</th></tr></thead>
+        <thead><tr><th>Semestre</th><th>Título</th><th>Situação</th><th>Criado em</th><th>Código de acesso dos professores</th><th class="num">Grupos</th><th class="num">Avaliações</th><th>Ações</th></tr></thead>
         <tbody>${todos.map((s) => `<tr>
           <td>${esc(s.id)}</td><td>${esc(s.titulo)}</td>
           <td><span class="status ${esc(s.status)}">${esc(s.status)}</span>${s.publicadoEm ? `<div class="pequeno muted">publicado ${esc(dataBr(s.publicadoEm))}</div>` : ''}</td>
+          <td class="pequeno">${esc(dataBr(s.criadoEm))}${s.atualizadoEm && s.atualizadoEm !== s.criadoEm ? `<div class="muted">editado ${esc(dataBr(s.atualizadoEm))}</div>` : ''}</td>
+          <td>${s.codigoAcesso ? `<code class="codigo">${esc(s.codigoAcesso)}</code>
+            <div class="acoes" style="justify-content:flex-start;margin:6px 0 0">
+              <button class="btn sec mini" data-acao="copiarCodigo" data-codigo="${esc(s.codigoAcesso)}">📋 Copiar</button>
+              <button class="btn sec mini" data-acao="novoCodigo" data-id="${esc(s.id)}">🔄 Gerar novo</button></div>
+            <div class="pequeno muted">gerado ${esc(dataBr(s.codigoGeradoEm))}</div>` : '<span class="muted">—</span>'}</td>
           <td class="num">${s.grupos.length}</td>
           <td class="num">${estado.dados.avaliacoes.filter((a) => a.semestreId === s.id).length}</td>
           <td><div class="acoes" style="justify-content:flex-start;margin:0">
@@ -401,10 +458,9 @@ function telaGerenciar() {
     </form>
     <div class="cartao nao-imprimir">
       <h3>Cópia de segurança</h3>
-      <p class="pequeno muted">Baixe todos os dados (semestres, avaliações e envios) em JSON. ${local ? 'No modo local, use também para levar os dados para outro computador.' : ''}</p>
+      <p class="pequeno muted">Baixe todos os dados (semestres, avaliações e envios) em JSON. Os dados ficam guardados no MongoDB; este arquivo é uma cópia extra.</p>
       <div class="acoes" style="justify-content:flex-start">
         <button class="btn sec" data-acao="exportar">⬇ Exportar JSON</button>
-        ${local ? '<label class="btn sec" style="display:inline-block">⬆ Importar JSON<input type="file" accept="application/json" id="arquivoImportar" hidden></label>' : ''}
       </div>
     </div>`
 }
@@ -684,11 +740,14 @@ const ligar = {
         })
         $('[data-acao=exportar]', alvo).addEventListener('click', () =>
             baixar(`avaliacao-pi-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(estado.dados, null, 2), 'application/json'))
-        $('#arquivoImportar', alvo)?.addEventListener('change', async (e) => {
-            const arq = e.target.files[0]
-            if (!arq || !confirm('Importar vai SUBSTITUIR todos os dados deste navegador pelos do arquivo. Continuar?')) return
-            try { await armazenamento.importar(JSON.parse(await arq.text())); avisar('Dados importados.'); await recarregar() } catch (err) { avisar('Não foi possível importar: ' + err.message, true) }
-        })
+        $$('[data-acao=copiarCodigo]', alvo).forEach((b) => b.addEventListener('click', async () => {
+            await navigator.clipboard.writeText(b.dataset.codigo)
+            avisar('Código copiado. Envie aos professores.')
+        }))
+        $$('[data-acao=novoCodigo]', alvo).forEach((b) => b.addEventListener('click', async () => {
+            if (!confirm(`Gerar um código novo para ${b.dataset.id}? O código atual deixa de funcionar e os professores precisarão do novo.`)) return
+            try { const r = await armazenamento.gerarCodigo(b.dataset.id); await recarregar(); avisar(`Novo código: ${r.codigoAcesso}`) } catch (err) { avisar(err.message, true) }
+        }))
     },
     arquivados(alvo) {
         $('#selArquivado', alvo)?.addEventListener('change', (e) => { estado.arquivadoId = e.target.value; estado.filtroArquivado = 'todos'; desenhar() })
@@ -741,9 +800,9 @@ function ligarEditor(alvo) {
         mostrarErros(form, erros)
         if (erros.length) { $('.erros', form).scrollIntoView({ behavior: 'smooth', block: 'center' }); return }
         try {
-            await armazenamento.salvarSemestre(sem, idOriginal)
+            const salvo = await armazenamento.salvarSemestre(sem, idOriginal)
             estado.editando = null
-            avisar(`Semestre ${sem.id} salvo${sem.status === 'rascunho' ? ' como rascunho. Clique em Publicar quando estiver pronto' : ''}.`)
+            avisar(`Semestre ${salvo.id} salvo${salvo.status === 'rascunho' ? ' como rascunho' : ''}. Código de acesso dos professores: ${salvo.codigoAcesso}`)
             await recarregar()
         } catch (err) { mostrarErros(form, [err.message]) }
     })
@@ -756,15 +815,20 @@ $$('.abas button').forEach((b) => b.addEventListener('click', () => {
     desenhar()
 }))
 $('#selSemestre').addEventListener('change', (e) => { estado.semId = e.target.value; estado.editando = null; desenhar() })
-$('#botaoChave').addEventListener('click', async () => {
-    if (lerChave()) guardarChave('')
-    else guardarChave($('#campoChave').value.trim())
-    $('#campoChave').value = ''
+$('#botaoSair').addEventListener('click', async () => {
+    armazenamento.sair()
     await recarregar()
-    avisar(lerChave() ? 'Chave guardada nesta aba do navegador.' : 'Você saiu.')
+    avisar('Você saiu.')
 })
 // Links diretos: #dashboard, #relatorio, #avaliar-1 (formulário do módulo 1), #avaliar-2 …
-const [abaInicial, modInicial] = location.hash.slice(1).split('-')
-if (['avaliar', 'relatorio', 'dashboard', 'enviar', 'gerenciar', 'arquivados'].includes(abaInicial)) estado.aba = abaInicial
-if (abaInicial === 'avaliar' && Number(modInicial)) estado.modAvaliar = Number(modInicial)
+function abaDoEndereco() {
+    const [aba, mod] = location.hash.slice(1).split('-')
+    if (!['avaliar', 'relatorio', 'dashboard', 'enviar', 'gerenciar', 'arquivados'].includes(aba)) return false
+    estado.aba = aba
+    if (aba === 'avaliar' && Number(mod)) estado.modAvaliar = Number(mod)
+    return true
+}
+abaDoEndereco()
+// Links com # na mesma página (ex.: vindo do portal com a página já aberta)
+window.addEventListener('hashchange', () => { if (abaDoEndereco()) { estado.editando = null; desenhar() } })
 recarregar()

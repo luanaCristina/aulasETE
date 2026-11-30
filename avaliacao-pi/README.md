@@ -17,11 +17,12 @@ Formulário de avaliação dos Projetos Integradores por módulo, com relatório
 
 ## 📝 Como os professores avaliam
 
-1. Abra **Avaliar**, digite seu **nome** e seu **e-mail** (ficam salvos no navegador) e escolha o módulo.
-2. Clique no grupo. Aparecem o **Título do PI**, a **Turma**, os **Discentes** e o link do **Resumo**.
-3. Em cada item, marque **uma única opção**: `1 - Insuficiente`, `2 - Regular`, `3 - Bom` ou `4 - Excelente`.
-4. Escreva as **sugestões e anotações** (item f) e a **nota de 0 a 10**.
-5. Clique em **Enviar avaliação**. O grupo passa a mostrar "✔ avaliado".
+1. Abra **Avaliar** e digite o **código de acesso** que a coordenação enviou (ex.: `PI-2026-2-K7QM-X4TB`). Sem o código, o formulário não aparece.
+2. Digite seu **nome** e seu **e-mail** (ficam salvos no navegador) e escolha o módulo.
+3. Clique no grupo. Aparecem o **Título do PI**, a **Turma**, os **Discentes** e o link do **Resumo**.
+4. Em cada item, marque **uma única opção**: `1 - Insuficiente`, `2 - Regular`, `3 - Bom` ou `4 - Excelente`.
+5. Escreva as **sugestões e anotações** (item f) e a **nota de 0 a 10**.
+6. Clique em **Enviar avaliação**. O grupo passa a mostrar "✔ avaliado", com a **data e hora do envio** (e da última alteração, se enviar de novo). As datas também aparecem no Relatório e ficam guardadas no banco.
 
 Cada professor tem **uma avaliação por grupo**: enviar de novo substitui a anterior. O **e-mail identifica o avaliador** (dois professores com o mesmo nome não se misturam) e não aparece para os alunos. A nota final do grupo é a **média das notas** de todos os professores.
 
@@ -31,7 +32,7 @@ Cada professor tem **uma avaliação por grupo**: enviar de novo substitui a ant
 |------|----------|:--:|:--:|
 | a) | O cadastro, visualizar, editar e deletar estão funcionando (parte servidor)? | ✅ | ✅ |
 | b) | O cadastro, leitura (read), edição e exclusão estão sendo refletidos no MongoDB? | ✅ | ✅ |
-| c) | Tem um array no código? | ✅ | ✅ |
+| c) | Tem um array ou lista no código? | ✅ | ✅ |
 | d) | O cadastro está de acordo com o projeto PI? | ✅ | ✅ |
 | e) | Está no GitHub? | ✅ | ✅ |
 | f) | Sugestões e anotações do professor(a) (texto livre) | ✅ | ✅ |
@@ -60,14 +61,15 @@ Grupos ainda sem avaliação aparecem no fim, sem posição.
 3. Na tabela **Professores que avaliaram este grupo** aparecem a nota e as sugestões de cada um. **Marque quem entra na mensagem.**
 4. O **assunto** e a **mensagem** já vêm prontos: nota final, classificação, média de cada critério, os discentes e, **para cada professor marcado**, a nota e as sugestões. Se nem todos estiverem marcados, entra também a média dos professores selecionados. **Edite o que quiser.**
 5. Clique em **Enviar**.
-   - **Modo local:** abre o seu programa de e-mail (Gmail, Outlook…) com tudo preenchido. Confira e envie por lá.
-   - **Modo compartilhado:** o e-mail sai direto pelo Gmail da conta dona da planilha (precisa da chave de coordenação).
+   Abre o seu programa de e-mail (Gmail, Outlook…) com tudo preenchido. Confira e envie por lá. O envio fica registrado no banco com data e hora.
 
 Os envios ficam no **Histórico de envios**.
 
 ---
 
 ## ⚙️ Preparar o próximo semestre
+
+Esta aba (e **Enviar ao líder**) só abre com a **senha da coordenação**. Toda avaliação criada **já recebe o seu código de acesso** e a **data e hora de criação**; os dois aparecem na tabela, com os botões **📋 Copiar** (para mandar aos professores) e **🔄 Gerar novo** (o código antigo para de funcionar).
 
 1. Em **Gerenciar semestres → Preparar um novo semestre**, escolha **ano** e **semestre**.
 2. Em **Copiar de**, marque os **módulos** que quer reaproveitar, de **qualquer semestre já criado** (pode marcar vários). Cada módulo traz a turma, o contexto, as limitações, os critérios e os professores. Em **Módulos em branco**, informe quantos módulos novos e vazios quer acrescentar.
@@ -95,44 +97,22 @@ Os envios ficam no **Histórico de envios**.
 
 ## 💾 Onde os dados ficam
 
-| | Modo local (padrão) | Modo compartilhado |
+Num **servidor Node.js** (pasta [`servidor/`](servidor/)) ligado ao **MongoDB Atlas**, no banco `avaliacao_pi` (o mesmo cluster do projeto api-crud-ete, em outro banco). A página é pública e **não guarda nenhum segredo**: a senha do banco, a senha da coordenação e os códigos ficam só no `.env` do servidor, que não vai para o GitHub.
+
+**Tudo sobre o servidor, o `.env` e como publicar: [`servidor/README.md`](servidor/README.md).**
+
+| Quem | Como entra | Vê / faz |
 |---|---|---|
-| Configuração | nenhuma | Google Planilha + Apps Script (passo a passo abaixo) |
-| Dados | só no navegador de quem usa | numa planilha Google, para todos |
-| Avaliações de vários professores | ❌ cada um vê só as suas | ✅ somam no relatório e no dashboard |
-| Dashboard para os alunos | ❌ só no seu computador | ✅ qualquer pessoa com o link |
-| Envio ao líder | abre o programa de e-mail | e-mail enviado direto |
-| Proteção | — | chave de professor e chave de coordenação |
+| Alunos e visitantes | sem login | relatório, dashboard e arquivados (sem sugestões, sem e-mails, sem códigos) |
+| Professores | código de acesso da avaliação | avaliam e veem as sugestões |
+| Coordenação | senha | criam e publicam avaliações, geram códigos, enviam resultados |
 
-O selo no topo da página mostra o modo atual. **Para usar com mais de um professor, ative o modo compartilhado.**
+O selo no topo mostra quem está conectado: **Visitante**, **Professor(a) · 2026-2** ou **Coordenação**. O botão **Sair** encerra o acesso nesta aba.
 
-### Ativar o modo compartilhado (uma vez, ~10 minutos)
+Enquanto o servidor não estiver publicado (endereço vazio em [`js/config.js`](js/config.js)), a página mostra "Servidor da avaliação não configurado".
 
-1. Crie uma **Planilha Google** nova (ex.: "Avaliação PI - ETE").
-2. Na planilha: **Extensões → Apps Script**.
-3. Apague o conteúdo de `Código.gs` e cole o conteúdo de [`apps-script/Codigo.gs`](apps-script/Codigo.gs).
-4. Clique em **+ → Script**, crie o arquivo `SemestreInicial` e cole [`apps-script/SemestreInicial.gs`](apps-script/SemestreInicial.gs).
-5. **⚙️ Configurações do projeto → Propriedades do script → Adicionar propriedade:**
-   - `CHAVE_PROFESSOR` = uma senha para os professores (ex.: `ete-prof-2026`)
-   - `CHAVE_ADMIN` = outra senha, só sua (publicar semestres e enviar e-mails)
-6. Volte ao editor, escolha a função **`configurarPlanilha`** e clique em **▶ Executar**. Autorize o acesso (planilha e Gmail). As abas `Semestres`, `Avaliacoes` e `Envios` aparecem na planilha.
-7. **Implantar → Nova implantação → ⚙️ → App da Web**:
-   - Executar como: **Eu**
-   - Quem pode acessar: **Qualquer pessoa** (o site precisa chamar a API; as chaves protegem o que grava)
-8. Copie a **URL do app da Web** (termina em `/exec`) e cole em [`js/config.js`](js/config.js):
-   ```js
-   export const URL_API = 'https://script.google.com/macros/s/AKfy.../exec'
-   ```
-9. Faça commit e push. Na página aparece "● Modo compartilhado" e o campo **Chave de acesso**.
-10. Passe a `CHAVE_PROFESSOR` aos professores. Eles digitam a chave, clicam em **Entrar** e avaliam.
-
-**Quem vê o quê no modo compartilhado:**
-- **Sem chave** (alunos): semestres publicados e arquivados, notas, relatório e dashboard. **Não** veem as sugestões nem os e-mails dos professores, nem os rascunhos.
-- **Chave de professor:** tudo acima + avaliar + ver as sugestões.
-- **Chave de coordenação:** tudo + criar, editar e publicar semestres + enviar e-mails + histórico de envios.
-
-> Ao mudar o `Codigo.gs`, publique de novo em **Implantar → Gerenciar implantações → ✏️ → Nova versão** (a URL continua a mesma).
-> O Gmail gratuito envia até cerca de 100 e-mails por dia pelo Apps Script.
+### No celular
+A página se ajusta à tela: as abas rolam para o lado, cada item do formulário vira um bloco com as 4 opções lado a lado, e as tabelas grandes rolam dentro do próprio quadro.
 
 ---
 
@@ -143,11 +123,10 @@ cd avaliacao-pi
 npm test
 ```
 
-26 testes com `node:test` (sem instalar nada):
-- `tests/regras.test.mjs`: dados do anexo, critérios por módulo, validação (e-mail do professor, uma opção de 1 a 4, nota de 0 a 10), substituição da avaliação pelo e-mail, média dos professores selecionados, novo semestre a partir de módulos (1 + 2 + em branco = 1, 2 e 3), médias, ranking com empate, regra dos 3 visíveis, novo semestre, mensagem do líder.
-- `tests/apps-script.test.mjs`: roda o `Codigo.gs` de verdade com uma planilha e um Gmail simulados (chaves, sugestões escondidas do público, publicar/arquivar, envio de e-mail).
+- `tests/regras.test.mjs` (18 testes, sem instalar nada): dados do anexo, critérios por módulo, validação (e-mail do professor, uma opção de 1 a 4, nota de 0 a 10), substituição da avaliação pelo e-mail, média dos professores selecionados, novo semestre a partir de módulos, regra dos 3 visíveis, mensagem do líder, primeiro nome.
+- `servidor/tests/api.test.mjs` (13 testes, banco em memória): senha da coordenação, código de acesso, troca de código, datas de criação e envio, quem vê o quê, CORS e bloqueio por tentativas erradas.
 
-Se mudar os grupos em `js/dados-iniciais.js`, rode `npm run gerar-gs` para atualizar o `apps-script/SemestreInicial.gs`.
+O comando acima roda os dois (o servidor precisa de `npm install` em `servidor/` antes).
 
 ---
 
@@ -158,15 +137,12 @@ avaliacao-pi/
 ├── index.html                 # a página (6 abas)
 ├── css/avaliacao.css          # tema escuro do portal
 ├── js/
-│   ├── config.js              # URL_API (vazia = modo local)
+│   ├── config.js              # endereço do servidor (URL_PRODUCAO)
 │   ├── dados-iniciais.js      # semestre 2026.2 com os grupos do anexo
 │   ├── regras.js              # regras puras (testadas)
-│   ├── armazenamento.js       # modo local (localStorage) e compartilhado (Apps Script)
+│   ├── armazenamento.js       # conversa com o servidor (API)
 │   └── app.js                 # telas e eventos
-├── apps-script/
-│   ├── Codigo.gs              # backend (Planilha + Gmail)
-│   └── SemestreInicial.gs     # gerado por npm run gerar-gs
-├── scripts/gerar-semestre-gs.mjs
+├── servidor/                  # API Node + MongoDB (README próprio; .env fora do Git)
 └── tests/
 ```
 
@@ -174,16 +150,11 @@ avaliacao-pi/
 
 ## ⚠️ Observações
 - Os **resumos** são links do Google Drive que pedem login. O formulário mostra o link; dá para colar um resumo curto em texto no editor do semestre.
-- **Privacidade:** a página é pública e os discentes são menores de idade, por isso aparece **só o primeiro nome** de cada um (grupos do anexo *Projeto Integrador 2026.2*). A regra é automática: se alguém digitar o nome completo no editor, só o primeiro nome é salvo, tanto no modo local quanto na planilha.
+- **Privacidade:** a página é pública e os discentes são menores de idade, por isso aparece **só o primeiro nome** de cada um (grupos do anexo *Projeto Integrador 2026.2*). A regra é automática: se alguém digitar o nome completo no editor, só o primeiro nome é salvo, tanto na página quanto no servidor.
 - O anexo não informa os **líderes**: preencha nome e e-mail na aba Enviar ao líder ou no editor.
-- A página é pública. No modo compartilhado, as sugestões dos professores só aparecem para quem tem chave.
+- A página é pública. As sugestões e os e-mails dos professores só aparecem para quem entrou com código ou senha.
 
 ## 📚 Referências
-- Google Apps Script, Web Apps: https://developers.google.com/apps-script/guides/web
-- Planilhas (`SpreadsheetApp`): https://developers.google.com/apps-script/reference/spreadsheet
-- E-mail (`MailApp`): https://developers.google.com/apps-script/reference/mail/mail-app
-- Propriedades do script: https://developers.google.com/apps-script/guides/properties
-- Trava para gravações simultâneas (`LockService`): https://developers.google.com/apps-script/reference/lock
-- Cotas do Apps Script: https://developers.google.com/apps-script/guides/services/quotas
+- Servidor, banco e publicação: veja as referências em [`servidor/README.md`](servidor/README.md)
 - Elemento `<input type="radio">` (MDN, em inglês): https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/radio
 - `localStorage` (MDN): https://developer.mozilla.org/pt-BR/docs/Web/API/Window/localStorage

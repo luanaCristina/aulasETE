@@ -1,0 +1,6 @@
+# Nunca enviar segredos para este repositório público
+.env
+.env.*
+!.env.example
+node_modules/
+.DS_Store

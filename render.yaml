@@ -1,0 +1,24 @@
+# Servidor da Avaliação do PI (avaliacao-pi/servidor) no Render.
+# Os segredos NÃO ficam aqui: o Render pede os valores no painel (sync: false).
+# Passo a passo: avaliacao-pi/servidor/README.md → "Publicar no Render".
+services:
+  - type: web
+    name: avaliacao-pi-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci --prefix avaliacao-pi/servidor
+    startCommand: node avaliacao-pi/servidor/src/index.js
+    healthCheckPath: /api/saude
+    envVars:
+      - key: DATABASE_URL     # mesma linha do api-crud-ete/.env
+        sync: false
+      - key: ADMIN_SENHA      # senha da coordenação
+        sync: false
+      - key: TOKEN_SEGREDO    # texto aleatório comprido
+        sync: false
+      - key: DB_NAME
+        value: avaliacao_pi
+      - key: ORIGENS_PERMITIDAS
+        value: https://luanacristina.github.io
+      - key: NODE_VERSION
+        value: "22"

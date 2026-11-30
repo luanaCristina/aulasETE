@@ -22,6 +22,12 @@ export const soPrimeiroNome = (sem) => ({
     ...sem,
     grupos: (sem.grupos ?? []).map((g) => ({ ...g, discentes: (g.discentes ?? []).map(primeiroNome).filter(Boolean) })),
 })
+// Textos de critérios que mudaram: semestres antigos são atualizados ao carregar
+const TEXTOS_NOVOS = { 'Tem um array no código?': 'Tem um array ou lista no código?' }
+export const atualizarTextos = (sem) => ({
+    ...sem,
+    criterios: (sem.criterios ?? []).map((c) => ({ ...c, texto: TEXTOS_NOVOS[c.texto] ?? c.texto })),
+})
 export const mesmoNome = (a, b) => chaveNome(a) === chaveNome(b)
 export const emailValido = (e) => /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(String(e ?? '').trim())
 export const normalizarEmail = (e) => String(e ?? '').trim().toLowerCase()
@@ -74,7 +80,7 @@ export function resumoGrupo(sem, grupo, avaliacoes) {
         notaMedia: arred(media(avs.map((a) => a.nota))),
         mediaCriterios: arred(media(todas)),
         mediasCriterios,
-        professores: avs.map((a) => ({ chave: chaveProfessor(a), professor: a.professor, email: a.emailProfessor ?? '', nota: a.nota, sugestoes: (a.sugestoes ?? '').trim() }))
+        professores: avs.map((a) => ({ chave: chaveProfessor(a), professor: a.professor, email: a.emailProfessor ?? '', nota: a.nota, sugestoes: (a.sugestoes ?? '').trim(), enviadoEm: a.criadoEm ?? a.atualizadoEm ?? '', atualizadoEm: a.atualizadoEm ?? '' }))
             .sort((x, y) => x.professor.localeCompare(y.professor)),
         sugestoes: avs.filter((a) => normalizarNome(a.sugestoes)).map((a) => ({ professor: a.professor, texto: a.sugestoes.trim() })),
     }

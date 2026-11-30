@@ -1,97 +1,46 @@
 // ============================================================
-// Onde os dados ficam guardados.
-// As duas versões têm as mesmas funções, então a tela não precisa
-// saber se está no modo local ou no compartilhado.
+// Conversa com o servidor (avaliacao-pi/servidor). Os dados ficam no
+// MongoDB; o navegador guarda só o "token" de acesso desta aba.
 // ============================================================
 import { URL_API } from './config.js'
-import { SEMESTRE_INICIAL } from './dados-iniciais.js'
-import { publicar, salvarNaLista, soPrimeiroNome } from './regras.js'
 
-const CHAVE_LOCAL = 'avaliacaoPI:v1'
-const CHAVE_SESSAO = 'avaliacaoPI:chave'
+const CHAVE_TOKEN = 'avaliacaoPI:token'
+export const configurado = Boolean(URL_API)
+const lerToken = () => sessionStorage.getItem(CHAVE_TOKEN) ?? ''
+const guardarToken = (t) => (t ? sessionStorage.setItem(CHAVE_TOKEN, t) : sessionStorage.removeItem(CHAVE_TOKEN))
 
-export const lerChave = () => sessionStorage.getItem(CHAVE_SESSAO) ?? ''
-export const guardarChave = (c) => (c ? sessionStorage.setItem(CHAVE_SESSAO, c) : sessionStorage.removeItem(CHAVE_SESSAO))
-
-// ---------------- MODO LOCAL (localStorage) ----------------
-function lerLocal() {
+async function chamar(metodo, caminho, corpo) {
+    if (!configurado) throw new Error('Servidor da avaliação não configurado.')
+    let resp
     try {
-        const d = JSON.parse(localStorage.getItem(CHAVE_LOCAL))
-        // soPrimeiroNome também limpa dados salvos antes desta regra existir
-        if (d && Array.isArray(d.semestres)) return { avaliacoes: [], envios: [], ...d, semestres: d.semestres.map(soPrimeiroNome) }
-    } catch { /* dado corrompido: recomeça */ }
-    return { semestres: [structuredClone(SEMESTRE_INICIAL)], avaliacoes: [], envios: [] }
-}
-const gravarLocal = (d) => localStorage.setItem(CHAVE_LOCAL, JSON.stringify(d))
-
-const local = {
-    modo: 'local',
-    async carregar() { const d = lerLocal(); gravarLocal(d); return d },
-    async salvarAvaliacao(av) {
-        const d = lerLocal()
-        d.avaliacoes = salvarNaLista(d.avaliacoes, { ...av, atualizadoEm: new Date().toISOString() })
-        gravarLocal(d)
-    },
-    async salvarSemestre(sem, idOriginal) {
-        const d = lerLocal()
-        const antigo = d.semestres.find((s) => s.id === idOriginal)
-        d.semestres = d.semestres.filter((s) => s.id !== idOriginal)
-        d.semestres.push(soPrimeiroNome({ ...sem, status: antigo?.status ?? sem.status ?? 'rascunho' }))
-        // Se o id mudou (ano/semestre editados), as avaliações acompanham
-        if (idOriginal && idOriginal !== sem.id) d.avaliacoes.forEach((a) => { if (a.semestreId === idOriginal) a.semestreId = sem.id })
-        gravarLocal(d)
-    },
-    async publicarSemestre(id) {
-        const d = lerLocal()
-        const r = publicar(d.semestres, id)
-        d.semestres = r.semestres
-        gravarLocal(d)
-        return r.arquivadosAgora
-    },
-    async excluirSemestre(id) {
-        const d = lerLocal()
-        const s = d.semestres.find((x) => x.id === id)
-        if (s?.status !== 'rascunho') throw new Error('Só é possível excluir rascunhos.')
-        d.semestres = d.semestres.filter((x) => x.id !== id)
-        gravarLocal(d)
-    },
-    // No modo local não há servidor de e-mail: a tela abre o programa de e-mail (mailto)
-    async enviarResultado(envio) {
-        const d = lerLocal()
-        d.envios.push({ ...envio, modo: 'mailto', enviadoEm: new Date().toISOString() })
-        gravarLocal(d)
-        return { modo: 'mailto' }
-    },
-    async importar(dados) {
-        if (!Array.isArray(dados?.semestres)) throw new Error('Arquivo inválido: falta a lista "semestres".')
-        gravarLocal({ semestres: dados.semestres.map(soPrimeiroNome), avaliacoes: dados.avaliacoes ?? [], envios: dados.envios ?? [] })
-    },
+        resp = await fetch(URL_API + caminho, {
+            method: metodo,
+            headers: { 'Content-Type': 'application/json', ...(lerToken() ? { Authorization: `Bearer ${lerToken()}` } : {}) },
+            body: corpo === undefined ? undefined : JSON.stringify(corpo),
+        })
+    } catch {
+        throw new Error('Não foi possível falar com o servidor. Verifique a internet (o servidor gratuito pode levar até 1 minuto para acordar).')
+    }
+    const dados = await resp.json().catch(() => ({}))
+    if (!resp.ok) throw new Error(dados.erro || `Servidor respondeu HTTP ${resp.status}`)
+    return dados
 }
 
-// ---------------- MODO COMPARTILHADO (Google Apps Script) ----------------
-// POST com Content-Type text/plain: é uma "requisição simples" do CORS,
-// então o navegador não manda o preflight (que o Apps Script não responde).
-async function chamar(acao, dados = {}) {
-    const resp = await fetch(URL_API, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ acao, chave: lerChave(), ...dados }),
-    })
-    if (!resp.ok) throw new Error(`Servidor respondeu HTTP ${resp.status}`)
-    const r = await resp.json()
-    if (!r.ok) throw new Error(r.erro || 'Erro no servidor')
-    return r
+export const armazenamento = {
+    async carregar() {
+        const d = await chamar('GET', '/api/dados')
+        // Token vencido ou código trocado: limpa para mostrar a tela de acesso de novo
+        if (lerToken() && d.sessao.papel === 'visitante') guardarToken('')
+        return d
+    },
+    async entrarProfessor(codigo) { const r = await chamar('POST', '/api/acesso', { codigo }); guardarToken(r.token); return r },
+    async entrarCoordenacao(senha) { const r = await chamar('POST', '/api/login', { senha }); guardarToken(r.token); return r },
+    sair() { guardarToken('') },
+    async salvarAvaliacao(av) { return (await chamar('POST', '/api/avaliacoes', { avaliacao: av })).avaliacao },
+    async salvarSemestre(sem, idOriginal) { return (await chamar('POST', '/api/semestres', { semestre: sem, idOriginal })).semestre },
+    async publicarSemestre(id) { return (await chamar('POST', `/api/semestres/${encodeURIComponent(id)}/publicar`)).arquivadosAgora },
+    async excluirSemestre(id) { await chamar('DELETE', `/api/semestres/${encodeURIComponent(id)}`) },
+    async gerarCodigo(id) { return chamar('POST', `/api/semestres/${encodeURIComponent(id)}/codigo`) },
+    // O e-mail abre no programa de e-mail de quem envia; o servidor guarda o registro com data e hora
+    async enviarResultado(envio) { await chamar('POST', '/api/envios', { envio }); return { modo: 'mailto' } },
 }
-
-const compartilhado = {
-    modo: 'compartilhado',
-    async carregar() { return (await chamar('carregar')).dados },
-    async salvarAvaliacao(av) { await chamar('avaliar', { avaliacao: av }) },
-    async salvarSemestre(sem, idOriginal) { await chamar('salvarSemestre', { semestre: sem, idOriginal }) },
-    async publicarSemestre(id) { return (await chamar('publicar', { id })).arquivadosAgora },
-    async excluirSemestre(id) { await chamar('excluirSemestre', { id }) },
-    async enviarResultado(envio) { await chamar('enviar', { envio }); return { modo: 'email' } },
-    async importar() { throw new Error('No modo compartilhado, edite os dados direto na planilha.') },
-}
-
-export const armazenamento = URL_API ? compartilhado : local

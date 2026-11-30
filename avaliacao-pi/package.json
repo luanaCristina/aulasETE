@@ -2,9 +2,8 @@
   "name": "avaliacao-pi",
   "private": true,
   "type": "module",
-  "description": "Avaliação do Projeto Integrador (ETE Pernambuco) - site estático + Google Apps Script",
+  "description": "Avaliação do Projeto Integrador (ETE Pernambuco) - site estático + servidor Node/MongoDB",
   "scripts": {
-    "test": "node --test tests/",
-    "gerar-gs": "node scripts/gerar-semestre-gs.mjs"
+    "test": "node --test tests/ && npm test --prefix servidor"
   }
 }

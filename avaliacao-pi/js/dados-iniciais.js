@@ -14,7 +14,7 @@ const LIMITACOES = 'Sem acesso ao Postman: as operações do CRUD foram testadas
 export const CRITERIOS_PADRAO = [
     { id: 'a', texto: 'O cadastro, visualizar, editar e deletar estão funcionando (parte servidor)?', modulos: [1, 2] },
     { id: 'b', texto: 'O cadastro, leitura (read), edição e exclusão estão sendo refletidos no MongoDB?', modulos: [1, 2] },
-    { id: 'c', texto: 'Tem um array no código?', modulos: [1, 2] },
+    { id: 'c', texto: 'Tem um array ou lista no código?', modulos: [1, 2] },
     { id: 'd', texto: 'O cadastro está de acordo com o projeto PI?', modulos: [1, 2] },
     { id: 'e', texto: 'Está no GitHub?', modulos: [1, 2] },
     { id: 'g', texto: 'O CSS está refletindo as cores e o padrão do projeto PI?', modulos: [2] },
