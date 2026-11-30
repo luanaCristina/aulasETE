@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Automação de Testes — E2E | ETE Pernambuco</title>
+  <meta name="description" content="O que são testes E2E, tipos, por que fazer, ferramentas e como fazer com Playwright: localizadores, Page Objects, mocks, visual, acessibilidade e CI.">
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    /* ====== Ajustes e animações desta apresentação ====== */
+    .slide table { font-size: .86rem; }
+    .slide td, .slide th { padding: 6px 10px; vertical-align: top; }
+    .slide .code-block { padding-top: 40px; }
+    .slide .code-block code { white-space: pre; font-size: .82rem; }
+    .slide .card .code-block { padding: 36px 14px 14px; margin: 10px 0; }
+    .slide .card table { font-size: .8rem; }
+    .demo-anim { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; margin-top: 12px; }
+    .demo-anim .code-block { margin: 0; }
+    .demo-anim > * { min-width: 0; }   /* impede um filho largo (iframe de 1024px) de esticar a coluna */
+    .escala { width: 100%; min-width: 0; position: relative; }
+    .escala iframe { position: absolute; top: 0; left: 0; }
+    .linha-anim { display: block; }
+    .palco { background: #fff; color: #111827; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+    .palco-barra { background: #E5E7EB; padding: 8px 12px; font-size: .75rem; color: #4B5563; }
+    .palco-barra span { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #EF4444; margin-right: 4px; }
+    .palco-barra span:nth-child(2) { background: #F59E0B; } .palco-barra span:nth-child(3) { background: #10B981; }
+    .palco-corpo { padding: 16px 20px; font-family: Georgia, 'Times New Roman', serif; }
+    .palco-corpo * { color: inherit; }
+    .palco-corpo h1, .palco-corpo h2, .palco-corpo h3, .palco-corpo h4, .palco-corpo h5, .palco-corpo h6 { color: #111827; margin: 4px 0; }
+    .palco-corpo p, .palco-corpo li, .palco-corpo td, .palco-corpo th, .palco-corpo label { color: #111827 !important; font-size: 1rem; }
+    .palco-corpo table { font-size: .9rem; margin: 0; } .palco-corpo th, .palco-corpo td { border: 1px solid #9CA3AF; padding: 4px 8px; }
+    .palco-corpo input, .palco-corpo select, .palco-corpo textarea, .palco-corpo button { font: inherit; font-size: .9rem; }
+    .palco-corpo a { color: #1D4ED8 !important; text-decoration: underline; }
+    .item-anim { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0; padding: 4px 6px; border-radius: 6px; }
+    .item-render { flex: 1; min-width: 0; }
+    .etiqueta { flex: none; background: #2563EB; color: #fff !important; font: 700 .65rem/1 monospace; padding: 3px 6px; border-radius: 4px; z-index: 1; }
+    /* A animação só começa quando o slide fica ativo (.slide.active) e reinicia ao voltar nele */
+    .linha-anim, .item-anim, .anim > * { opacity: 0; }
+    .slide.active .linha-anim, .slide.active .anim > * { animation: surgir .45s ease forwards; animation-delay: var(--d, 0s); }
+    .slide.active .item-anim { animation: surgir .45s ease forwards, destacar 1.4s ease; animation-delay: var(--d, 0s), var(--d, 0s); }
+    @keyframes surgir { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    @keyframes destacar { 0%, 60% { background: #FEF3C7; outline: 2px solid #F59E0B; } 100% { background: transparent; outline: 2px solid transparent; } }
+    .digitar { display: inline-block; overflow: hidden; white-space: pre; vertical-align: bottom; width: 0; border-right: 2px solid #F59E0B; font-family: var(--mono, monospace); }
+    .slide.active .digitar { animation: digitar var(--t) steps(var(--n)) forwards, cursor .7s step-end infinite; animation-delay: var(--d), 0s; }
+    @keyframes digitar { to { width: calc(var(--n) * 1ch); } }
+    @keyframes cursor { 50% { border-color: transparent; } }
+    .repetir { align-self: flex-start; width: auto; margin-top: 10px; background: transparent; border: 1px solid #94A3B8; color: inherit; border-radius: 8px; padding: 4px 12px; cursor: pointer; font-size: .8rem; }
+    .amostra { display: inline-flex; align-items: center; gap: 8px; margin: 4px 8px 4px 0; }
+    .amostra i { width: 28px; height: 28px; border-radius: 6px; display: inline-block; border: 1px solid #0003; }
+    .btn-trilha { display: inline-block; margin-top: 14px; padding: 10px 18px; border-radius: 8px; background: #2563EB; color: #fff !important; font-weight: 700; text-decoration: none; }
+    iframe.vivo { width: 100%; border: 0; border-radius: 12px; background: #fff; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+    @media (prefers-reduced-motion: reduce) {
+        .linha-anim, .item-anim, .anim > * { opacity: 1 !important; animation: none !important; }
+        .digitar { width: auto !important; animation: none !important; border: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-bar"></div>
+  <nav class="sidebar"><h3>🤖 Automação de Testes — E2E</h3><div class="sidebar-nav"></div></nav>
+  <div class="slides-wrapper">
+    <section class="slide slide--cover" data-title="Capa"><h1>🤖 Automação de Testes — <span class="accent">E2E</span></h1><p class="subtitle">O que é, tipos, por que fazer, quando não fazer e como fazer com Playwright</p><p style="color:#94A3B8;margin-top:24px;font-size:1.1rem;">ETE Pernambuco — Guias Full-Stack &amp; DevTools</p><p style="color:#CBD5E1;margin-top:12px;">Projeto pronto para estudar: <code>guias-fullstack/08-test-automation</code></p></section>
+    <section class="slide slide--content" data-title="O que é E2E"><h2>❓ O que é um teste E2E (ponta a ponta)</h2><div class="columns columns--3"><div class="card"><h3>Definição</h3><p>Um programa que <strong>usa o sistema como uma pessoa usaria</strong>: abre o navegador, clica, digita, espera a resposta e confere se a tela mostrou o que devia.</p><p>Passa por <strong>todas as camadas</strong>: tela → API → regras → banco de dados.</p></div><div class="card"><h3>Exemplo em português</h3><ol><li>Abrir <code>/login</code>.</li><li>Digitar e-mail e senha.</li><li>Clicar em “Entrar”.</li><li><strong>Conferir</strong> que a página mudou para <code>/aluno</code>.</li><li><strong>Conferir</strong> que aparece “Minhas notas”.</li></ol></div><div class="card"><h3>Teste manual × automatizado</h3><p>O mesmo roteiro, mas executado por um <strong>robô</strong> em segundos, quantas vezes você quiser, a cada mudança no código, sem cansar e sem esquecer nenhum passo.</p></div></div></section>
+    <section class="slide slide--dark" data-title="O robô em ação"><h2>🎬 O que o robô faz (animação)</h2><div class="demo-anim"><div class="code-block"><span class="lang-badge">login.spec.ts</span><code><span class="linha-anim" style="--d:0.30s">await page.goto(&#x27;/login&#x27;)</span><span class="linha-anim" style="--d:1.20s">await page.getByLabel(&#x27;E-mail&#x27;).fill(&#x27;ana@aluno.com&#x27;)</span><span class="linha-anim" style="--d:2.10s">await page.getByLabel(&#x27;Senha&#x27;).fill(&#x27;Senha@123&#x27;)</span><span class="linha-anim" style="--d:3.00s">await page.getByRole(&#x27;button&#x27;, { name: &#x27;Entrar&#x27; }).click()</span><span class="linha-anim" style="--d:3.90s">await expect(page).toHaveURL(/\/aluno/)</span><span class="linha-anim" style="--d:4.80s">await expect(page.getByText(&#x27;Minhas notas&#x27;)).toBeVisible()</span></code></div><div class="palco"><div class="palco-barra"><span></span><span></span><span></span> Navegador controlado pelo Playwright</div><div class="palco-corpo"><div class="item-anim" style="--d:0.30s"><div class="item-render"><p>🌐 abre <strong>/login</strong></p></div><span class="etiqueta">goto</span></div><div class="item-anim" style="--d:1.20s"><div class="item-render"><label>E-mail</label> <input value='ana@aluno.com' style='width:60%'></div><span class="etiqueta">fill</span></div><div class="item-anim" style="--d:2.10s"><div class="item-render"><label>Senha</label> <input type='password' value='Senha@123' style='width:60%'></div><span class="etiqueta">fill</span></div><div class="item-anim" style="--d:3.00s"><div class="item-render"><button type='button' style='background:#2563EB;color:#fff;border:0;padding:4px 14px;border-radius:6px'>Entrar</button> 👆</div><span class="etiqueta">click</span></div><div class="item-anim" style="--d:3.90s"><div class="item-render"><p>📍 URL agora é <strong>/aluno</strong> ✅</p></div><span class="etiqueta">expect URL</span></div><div class="item-anim" style="--d:4.80s"><div class="item-render"><p><strong>Minhas notas</strong> está na tela ✅</p></div><span class="etiqueta">expect texto</span></div></div></div></div><button class="repetir" type="button" onclick="repetirAnimacao(this)">↻ Repetir animação</button></section>
+    <section class="slide slide--content" data-title="Pirâmide de testes"><h2>🔺 A pirâmide de testes</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center"><div class="anim" style="display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:700;color:#0F172A"><div style="--d:1.5s;width:30%;background:#FCA5A5;padding:12px;text-align:center;border-radius:6px">E2E</div><div style="--d:1s;width:55%;background:#FDE68A;padding:14px;text-align:center;border-radius:6px">Integração / API / Contrato</div><div style="--d:.4s;width:85%;background:#86EFAC;padding:16px;text-align:center;border-radius:6px">Unitários</div></div><table><tr><th></th><th>Unitário</th><th>Integração</th><th>E2E</th></tr><tr><td>Testa</td><td>uma função</td><td>módulos juntos (rota + banco)</td><td>o sistema inteiro pela tela</td></tr><tr><td>Velocidade</td><td>milissegundos</td><td>dezenas de ms</td><td>segundos</td></tr><tr><td>Quantidade</td><td>muitos</td><td>vários</td><td><strong>poucos</strong>: só os fluxos críticos</td></tr><tr><td>Quando quebra</td><td>aponta a linha exata</td><td>aponta o módulo</td><td>diz que o fluxo falhou (precisa investigar)</td></tr><tr><td>Custo</td><td>baixo</td><td>médio</td><td>alto (lento e frágil)</td></tr></table></div><div class="callout callout--tip"><span class="icon">🎯</span><span>Regra prática: se dá para provar a regra com um teste mais baixo na pirâmide, prefira ele. Deixe o E2E para <strong>as jornadas que dão dinheiro ou dor de cabeça</strong>: login, matrícula, pagamento, lançar nota.</span></div><button class="repetir" type="button" onclick="repetirAnimacao(this)">↻ Repetir animação</button></section>
+    <section class="slide slide--content" data-title="Por que fazer"><h2>💡 Por que automatizar testes E2E</h2><div class="columns columns--3"><div class="card"><h3>Benefícios</h3><ul><li><strong>Regressão:</strong> descobre na hora quando uma mudança quebra algo que funcionava.</li><li><strong>Confiança</strong> para publicar (deploy) várias vezes por dia.</li><li><strong>Velocidade:</strong> 50 cenários em minutos, contra horas de teste manual.</li><li><strong>Vários navegadores</strong> e tamanhos de tela de uma vez.</li><li><strong>Documentação viva:</strong> o teste descreve como o sistema deve se comportar.</li><li>Roda no <strong>CI</strong> a cada pull request.</li></ul></div><div class="card"><h3>Custos (seja honesto)</h3><ul><li>Mais <strong>lentos</strong> que unitários.</li><li>Podem ser <strong>instáveis</strong> (<em>flaky</em>): passam e falham sem mudança no código.</li><li>Precisam de <strong>ambiente</strong>: servidor, banco, dados.</li><li>Quebram quando a tela muda (manutenção).</li></ul></div><div class="card"><h3>Quando NÃO usar E2E</h3><ul><li>Para testar uma <strong>conta</strong> (média ≥ 7): use unitário.</li><li>Para cada validação de campo: use integração.</li><li>Para telas que mudam todo dia (protótipo).</li><li>Para substituir o teste exploratório humano: ele <strong>complementa</strong>, não substitui.</li></ul></div></div></section>
+    <section class="slide slide--dark" data-title="Tipos de teste E2E"><h2>🗂 Tipos de teste E2E e de interface</h2><table><tr><th>Tipo</th><th>O que verifica</th><th>Exemplo na escola</th></tr><tr><td><strong>Funcional / jornada</strong></td><td>um fluxo completo do usuário</td><td>secretaria cadastra aluno → aluno entra → vê notas</td></tr><tr><td><strong>Smoke</strong> (fumaça)</td><td>o básico está de pé, rodado logo após o deploy</td><td>home abre, login funciona, /saude responde</td></tr><tr><td><strong>Regressão</strong></td><td>o que já funcionava continua funcionando</td><td>toda a suíte em cada pull request</td></tr><tr><td><strong>Cross-browser</strong></td><td>igual no Chrome, Firefox e Safari</td><td>mesmo teste em 3 projetos do Playwright</td></tr><tr><td><strong>Responsivo</strong></td><td>telas de celular, tablet e desktop</td><td>menu vira ☰ abaixo de 768px</td></tr><tr><td><strong>Visual</strong> (screenshot)</td><td>a tela não mudou sem querer</td><td><code>toHaveScreenshot()</code> compara com a imagem aprovada</td></tr><tr><td><strong>Acessibilidade</strong></td><td>contraste, rótulos, navegação por teclado</td><td>axe-core encontra 0 violações graves</td></tr><tr><td><strong>API E2E</strong></td><td>a jornada pela API, sem tela</td><td>POST login → GET notas com o token</td></tr><tr><td><strong>Mobile</strong></td><td>o app no emulador ou celular</td><td>Maestro/Detox/Appium: login no app Expo</td></tr><tr><td><strong>Contrato</strong></td><td>a resposta da API segue o combinado (OpenAPI)</td><td>front e app não quebram quando a API muda</td></tr></table></section>
+    <section class="slide slide--content" data-title="Ferramentas"><h2>🧰 Ferramentas mais usadas</h2><table><tr><th>Ferramenta</th><th>Linguagens</th><th>Destaque</th><th>Quando escolher</th></tr><tr><td><strong>Playwright</strong> (Microsoft)</td><td>JS/TS, Python, Java, C#</td><td>Chrome, Firefox e Safari; espera automática; trace viewer; codegen</td><td>projetos novos web (usada aqui)</td></tr><tr><td><strong>Cypress</strong></td><td>JS/TS</td><td>ótima experiência de depuração no navegador</td><td>front-end JavaScript</td></tr><tr><td><strong>Selenium WebDriver</strong></td><td>Java, Python, C#, JS, Ruby</td><td>padrão W3C, roda em qualquer navegador, grid</td><td>empresas e sistemas legados</td></tr><tr><td><strong>WebdriverIO</strong></td><td>JS/TS</td><td>web e mobile (com Appium)</td><td>uma ferramenta para web + app</td></tr><tr><td><strong>Appium</strong></td><td>várias</td><td>apps nativos Android/iOS</td><td>mobile nativo</td></tr><tr><td><strong>Maestro</strong></td><td>YAML</td><td>testes mobile muito simples de escrever</td><td>apps React Native/Expo</td></tr><tr><td><strong>Cucumber</strong> (BDD)</td><td>várias</td><td>cenários em português (Gherkin)</td><td>quando o negócio escreve os cenários</td></tr></table></section>
+    <section class="slide slide--section" data-title="Como fazer"><h1>🛠 Como fazer: passo a passo com Playwright</h1><p class="subtitle">playwright.dev</p></section>
+    <section class="slide slide--dark" data-title="1. Instalar"><h2>1️⃣ Instalar e rodar o primeiro teste</h2><div class="columns"><div class="card"><h3>Terminal</h3><div class="code-block"><span class="lang-badge">Terminal</span><code>npm init playwright@latest     # cria a estrutura e baixa os navegadores
+npx playwright test            # roda todos os testes (modo invisível)
+npx playwright test --ui       # modo interativo: vê cada passo
+npx playwright test --headed   # mostra o navegador abrindo
+npx playwright show-report     # relatório em HTML</code></div></div><div class="card"><h3>O que é criado</h3><div class="code-block"><span class="lang-badge">estrutura</span><code>playwright.config.ts   ← navegadores, URL base, retries
+tests/
+  example.spec.ts      ← seus testes (*.spec.ts)
+tests-examples/
+playwright-report/     ← relatório gerado</code></div><p>Em Python: <code>pip install pytest-playwright</code> e <code>playwright install</code>.</p></div></div></section>
+    <section class="slide slide--content" data-title="2. Gravar com codegen"><h2>2️⃣ Deixe o Playwright escrever o começo: codegen</h2><div class="columns"><div class="card"><h3>Comando</h3><div class="code-block"><span class="lang-badge">Terminal</span><code>npx playwright codegen http://localhost:3100/login</code></div><p>Abre um navegador. Tudo o que você clica e digita vira código numa janela ao lado. Copie e cole no seu <code>.spec.ts</code>.</p></div><div class="card"><h3>Depois de gravar, melhore</h3><ul><li>Troque seletores frágeis por <code>getByRole</code> e <code>getByLabel</code>.</li><li>Acrescente as <strong>verificações</strong> (<code>expect</code>): o codegen só grava ações.</li><li>Tire dados fixos para uma <em>fixture</em>.</li><li>Dê um nome que diga a regra: <em>“aluno reprovado em 1 disciplina vê dependência EAD”</em>.</li></ul></div></div></section>
+    <section class="slide slide--dark" data-title="3. Anatomia do teste"><h2>3️⃣ Anatomia de um teste: Preparar, Agir, Verificar</h2><div class="code-block"><span class="lang-badge">tests/notas.spec.ts</span><code>import { test, expect } from &#x27;@playwright/test&#x27;
+
+test.describe(&#x27;Notas do aluno&#x27;, () =&gt; {                     // agrupa testes do mesmo assunto
+  test(&#x27;aluno aprovado vê a média e o resultado&#x27;, async ({ page }) =&gt; {
+    // PREPARAR (Arrange): chegar ao estado inicial
+    await page.goto(&#x27;/login&#x27;)
+    await page.getByLabel(&#x27;E-mail&#x27;).fill(&#x27;ana@aluno.example.com&#x27;)
+    await page.getByLabel(&#x27;Senha&#x27;).fill(&#x27;Senha@123&#x27;)
+
+    // AGIR (Act): a ação que está sendo testada
+    await page.getByRole(&#x27;button&#x27;, { name: &#x27;Entrar&#x27; }).click()
+    await page.getByRole(&#x27;link&#x27;, { name: &#x27;Minhas notas&#x27; }).click()
+
+    // VERIFICAR (Assert): o resultado esperado
+    await expect(page).toHaveURL(/\/aluno\/notas/)
+    await expect(page.getByRole(&#x27;table&#x27;)).toContainText(&#x27;8,2&#x27;)
+    await expect(page.getByText(&#x27;Aprovado&#x27;).first()).toBeVisible()
+  })
+})</code></div></section>
+    <section class="slide slide--content" data-title="4. Localizadores"><h2>4️⃣ Localizadores: como o robô encontra os elementos</h2><table><tr><th>Prioridade</th><th>Localizador</th><th>Por quê</th></tr><tr><td>1º</td><td><code>page.getByRole(&#x27;button&#x27;, { name: &#x27;Entrar&#x27; })</code></td><td>igual a como um leitor de tela vê a página: resiste a mudanças de CSS e também cobra acessibilidade</td></tr><tr><td>2º</td><td><code>page.getByLabel(&#x27;E-mail&#x27;)</code></td><td>campos de formulário pelo <code>&lt;label&gt;</code></td></tr><tr><td>3º</td><td><code>page.getByText(&#x27;Minhas notas&#x27;)</code></td><td>textos visíveis</td></tr><tr><td>4º</td><td><code>page.getByPlaceholder(&#x27;Buscar livro&#x27;)</code></td><td>quando não há label</td></tr><tr><td>5º</td><td><code>page.getByTestId(&#x27;botao-entrar&#x27;)</code></td><td>atributo <code>data-testid=&quot;...&quot;</code> criado só para o teste: estável quando não há texto</td></tr><tr><td>evite</td><td><code>page.locator(&#x27;div &gt; div:nth-child(3) .btn&#x27;)</code></td><td>quebra com qualquer mudança no HTML ou CSS</td></tr></table><div class="callout callout--info"><span class="icon">⏳</span><span><strong>Espera automática:</strong> cada ação e cada <code>expect</code> espera o elemento aparecer e ficar clicável (até 5 s por padrão). Não use <code>waitForTimeout(3000)</code>: deixa o teste lento e instável.</span></div></section>
+    <section class="slide slide--dark" data-title="5. Verificações"><h2>5️⃣ Verificações mais usadas (expect)</h2><table><tr><th>Verificação</th><th>Confere que...</th></tr><tr><td><code>await expect(page).toHaveURL(/aluno/)</code></td><td>a URL é a esperada</td></tr><tr><td><code>await expect(page).toHaveTitle(/Escola ETE/)</code></td><td>o título da aba</td></tr><tr><td><code>await expect(el).toBeVisible()</code></td><td>o elemento aparece na tela</td></tr><tr><td><code>await expect(el).toHaveText(&#x27;Aprovado&#x27;)</code></td><td>o texto é exatamente esse</td></tr><tr><td><code>await expect(el).toContainText(&#x27;8,2&#x27;)</code></td><td>o texto contém</td></tr><tr><td><code>await expect(lista).toHaveCount(6)</code></td><td>quantos elementos existem</td></tr><tr><td><code>await expect(campo).toHaveValue(&#x27;Ana&#x27;)</code></td><td>o valor de um input</td></tr><tr><td><code>await expect(botao).toBeDisabled()</code></td><td>botão desabilitado</td></tr><tr><td><code>await expect(page).toHaveScreenshot()</code></td><td>a tela está igual à imagem aprovada (teste visual)</td></tr><tr><td><code>expect.soft(...)</code></td><td>registra a falha mas continua o teste (vê vários erros de uma vez)</td></tr></table></section>
+    <section class="slide slide--content" data-title="6. Page Object Model"><h2>6️⃣ Page Object Model: não repetir seletores</h2><div class="columns"><div class="card"><h3>pages/LoginPage.ts</h3><div class="code-block"><span class="lang-badge">TypeScript</span><code>import { Page, expect } from &#x27;@playwright/test&#x27;
+
+export class LoginPage {
+  constructor(private page: Page) {}
+
+  async abrir() { await this.page.goto(&#x27;/login&#x27;) }
+
+  async entrar(email: string, senha: string) {
+    await this.page.getByLabel(&#x27;E-mail&#x27;).fill(email)
+    await this.page.getByLabel(&#x27;Senha&#x27;).fill(senha)
+    await this.page.getByRole(&#x27;button&#x27;, { name: &#x27;Entrar&#x27; }).click()
+  }
+
+  async verErro(texto: string) {
+    await expect(this.page.getByRole(&#x27;alert&#x27;)).toContainText(texto)
+  }
+}</code></div></div><div class="card"><h3>O teste fica legível</h3><div class="code-block"><span class="lang-badge">tests/login.spec.ts</span><code>test(&#x27;senha errada mostra mensagem genérica&#x27;, async ({ page }) =&gt; {
+  const login = new LoginPage(page)
+  await login.abrir()
+  await login.entrar(&#x27;ana@aluno.example.com&#x27;, &#x27;errada&#x27;)
+  await login.verErro(&#x27;E-mail ou senha inválidos.&#x27;)
+})</code></div><p>Se o botão mudar de nome, você muda <strong>em 1 lugar</strong> (a página), não em 30 testes. Exemplo completo: <code>guias-fullstack/08-test-automation/pages</code>.</p></div></div></section>
+    <section class="slide slide--dark" data-title="7. Dados e login"><h2>7️⃣ Dados de teste e login reaproveitado</h2><div class="columns"><div class="card"><h3>Banco previsível</h3><ul><li>Cada execução começa com o <strong>mesmo banco</strong> (seed), como o <code>npm run demo</code> do projeto escolar.</li><li>Cada teste cria os <strong>seus</strong> dados (e-mail único) e não depende da ordem.</li><li>Nunca rode E2E no banco de produção.</li></ul><div class="code-block"><span class="lang-badge">playwright.config.ts</span><code>webServer: {
+  command: &#x27;npm run demo&#x27;,          // sobe o servidor com banco temporário
+  url: &#x27;http://127.0.0.1:3100/saude&#x27;,
+  reuseExistingServer: true,
+},</code></div></div><div class="card"><h3>Logar uma vez só (storageState)</h3><div class="code-block"><span class="lang-badge">tests/auth.setup.ts</span><code>setup(&#x27;login da secretaria&#x27;, async ({ page }) =&gt; {
+  await page.goto(&#x27;/login&#x27;)
+  await page.getByLabel(&#x27;E-mail&#x27;).fill(&#x27;secretaria@ete.example.com&#x27;)
+  await page.getByLabel(&#x27;Senha&#x27;).fill(process.env.SENHA_TESTE!)
+  await page.getByRole(&#x27;button&#x27;, { name: &#x27;Entrar&#x27; }).click()
+  await page.context().storageState({ path: &#x27;.auth/secretaria.json&#x27; })
+})
+// nos outros testes:  test.use({ storageState: &#x27;.auth/secretaria.json&#x27; })</code></div><p>Senha em variável de ambiente, nunca no código.</p></div></div></section>
+    <section class="slide slide--content" data-title="8. Simular a rede"><h2>8️⃣ Simular a rede (mock): testar o erro sem quebrar o servidor</h2><div class="code-block"><span class="lang-badge">tests/cep.spec.ts</span><code>test(&#x27;mostra aviso quando o serviço de CEP cai&#x27;, async ({ page }) =&gt; {
+  // intercepta a chamada e devolve um erro FALSO
+  await page.route(&#x27;**/api/cep/*&#x27;, (rota) =&gt;
+    rota.fulfill({ status: 502, json: { erro: &#x27;Serviço de CEP indisponível.&#x27; } }))
+
+  await page.goto(&#x27;/secretaria/alunos/novo&#x27;)
+  await page.getByLabel(&#x27;CEP&#x27;).fill(&#x27;50740545&#x27;)
+  await page.getByRole(&#x27;button&#x27;, { name: &#x27;Buscar CEP&#x27; }).click()
+  await expect(page.getByText(&#x27;Serviço de CEP indisponível.&#x27;)).toBeVisible()
+})</code></div><div class="callout callout--tip"><span class="icon">🧪</span><span>Mock deixa o teste rápido e previsível e permite testar <strong>situações difíceis de criar</strong>: API fora do ar, demora, resposta vazia. Mas deixe pelo menos um teste falando com o serviço de verdade.</span></div></section>
+    <section class="slide slide--dark" data-title="9. Visual, acessibilidade e telas"><h2>9️⃣ Teste visual, acessibilidade e vários navegadores</h2><div class="columns"><div class="card"><h3>Visual + acessibilidade</h3><div class="code-block"><span class="lang-badge">tests/home.spec.ts</span><code>import AxeBuilder from &#x27;@axe-core/playwright&#x27;
+
+test(&#x27;home sem mudanças visuais&#x27;, async ({ page }) =&gt; {
+  await page.goto(&#x27;/&#x27;)
+  await expect(page).toHaveScreenshot(&#x27;home.png&#x27;, { maxDiffPixelRatio: 0.01 })
+})
+
+test(&#x27;login sem problemas graves de acessibilidade&#x27;, async ({ page }) =&gt; {
+  await page.goto(&#x27;/login&#x27;)
+  const r = await new AxeBuilder({ page }).analyze()
+  expect(r.violations.filter(v =&gt; v.impact === &#x27;critical&#x27;)).toEqual([])
+})</code></div></div><div class="card"><h3>Navegadores e celular</h3><div class="code-block"><span class="lang-badge">playwright.config.ts</span><code>projects: [
+  { name: &#x27;chrome&#x27;,  use: { ...devices[&#x27;Desktop Chrome&#x27;] } },
+  { name: &#x27;firefox&#x27;, use: { ...devices[&#x27;Desktop Firefox&#x27;] } },
+  { name: &#x27;safari&#x27;,  use: { ...devices[&#x27;Desktop Safari&#x27;] } },
+  { name: &#x27;celular&#x27;, use: { ...devices[&#x27;Pixel 7&#x27;] } },
+],
+use: {
+  baseURL: &#x27;http://127.0.0.1:3100&#x27;,
+  trace: &#x27;on-first-retry&#x27;,      // grava o passo a passo quando falhar
+  screenshot: &#x27;only-on-failure&#x27;,
+},
+retries: process.env.CI ? 2 : 0,</code></div><p>Rodar um só: <code>npx playwright test --project=celular</code>.</p></div></div></section>
+    <section class="slide slide--content" data-title="10. CI no GitHub"><h2>🔟 Rodar no CI a cada pull request</h2><div class="code-block"><span class="lang-badge">.github/workflows/e2e.yml</span><code>name: E2E
+on: [push, pull_request]
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npx playwright install --with-deps     # baixa os navegadores
+      - run: npx playwright test
+        env:
+          SENHA_TESTE: ${{ secrets.SENHA_TESTE }}   # segredo do repositório
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: relatorio-playwright, path: playwright-report }</code></div><p>Se falhar, baixe o artefato e abra o <strong>trace</strong>: <code>npx playwright show-trace trace.zip</code> mostra cada passo, a tela, a rede e o console no momento do erro.</p></section>
+    <section class="slide slide--dark" data-title="Testes instáveis"><h2>🎲 Testes instáveis (flaky): causas e soluções</h2><table><tr><th>Causa</th><th>Sintoma</th><th>Solução</th></tr><tr><td>Espera fixa (<code>waitForTimeout</code>)</td><td>passa no seu PC, falha no CI</td><td>usar as esperas automáticas dos <code>expect</code></td></tr><tr><td>Seletor frágil</td><td>quebra quando muda o CSS</td><td><code>getByRole</code> / <code>getByLabel</code> / <code>data-testid</code></td></tr><tr><td>Testes dependentes</td><td>falha só quando roda junto</td><td>cada teste cria os seus dados; nada de ordem</td></tr><tr><td>Dados compartilhados</td><td>um teste apaga o que o outro usa</td><td>banco novo por execução (seed) ou dados únicos</td></tr><tr><td>Serviço externo</td><td>falha quando a API de fora cai</td><td>mock com <code>page.route</code></td></tr><tr><td>Animações</td><td>clica antes de terminar</td><td><code>reducedMotion: &#x27;reduce&#x27;</code> no config</td></tr><tr><td>Relógio / datas</td><td>falha em certos dias</td><td><code>page.clock</code> para fixar a data</td></tr></table><div class="callout callout--warning"><span class="icon">⚠</span><span><code>retries</code> esconde o problema: use só no CI e <strong>investigue</strong> todo teste que passou na segunda tentativa.</span></div></section>
+    <section class="slide slide--content" data-title="BDD e mobile"><h2>🗣 BDD (cenários em português) e 📱 E2E no celular</h2><div class="columns"><div class="card"><h3>Gherkin (Cucumber / playwright-bdd)</h3><div class="code-block"><span class="lang-badge">notas.feature</span><code>Funcionalidade: Resultado do módulo
+  Cenário: Aluno reprovado em uma disciplina
+    Dado que estou logado como &quot;bruno@aluno.example.com&quot;
+    Quando abro &quot;Minhas notas&quot;
+    Então vejo &quot;Dependência em 1 disciplina (EAD)&quot;</code></div><p>O <strong>negócio</strong> (coordenação) consegue ler e até escrever os cenários; cada frase vira um passo em código.</p></div><div class="card"><h3>Maestro (app Expo)</h3><div class="code-block"><span class="lang-badge">login-notas.yaml</span><code>appId: host.exp.exponent
+---
+- launchApp
+- tapOn: &quot;E-mail&quot;
+- inputText: &quot;ana@aluno.example.com&quot;
+- tapOn: &quot;Senha&quot;
+- inputText: &quot;Senha@123&quot;
+- tapOn: { id: &quot;botao-entrar&quot; }
+- assertVisible: &quot;Aprovado&quot;</code></div><p>Mesmo pensamento do Playwright, mas tocando na tela do emulador. Exemplo completo: <code>ete-projetos/04-escola-mobile/e2e-maestro</code>.</p></div></div></section>
+    <section class="slide slide--dark" data-title="Checklist"><h2>✅ Checklist de uma boa suíte E2E</h2><ol class="anim"><li style="--d:0.30s">Cobre só as <strong>jornadas críticas</strong> (poucos testes, muito valor).</li><li style="--d:0.65s">Cada teste tem um nome que diz a <strong>regra</strong> testada.</li><li style="--d:1.00s">Usa <strong>getByRole / getByLabel</strong>; <code>data-testid</code> só quando precisa.</li><li style="--d:1.35s">Nenhum <code>waitForTimeout</code>.</li><li style="--d:1.70s">Testes <strong>independentes</strong>: rodam em qualquer ordem e em paralelo.</li><li style="--d:2.05s">Banco previsível (seed) e <strong>nunca</strong> produção.</li><li style="--d:2.40s">Senhas e tokens em <strong>variáveis de ambiente</strong>/secrets.</li><li style="--d:2.75s">Page Objects para telas usadas em vários testes.</li><li style="--d:3.10s">Roda no <strong>CI</strong> a cada pull request, com trace e relatório quando falha.</li><li style="--d:3.45s">Teste instável é tratado como <strong>bug</strong>, não ignorado.</li></ol><button class="repetir" type="button" onclick="repetirAnimacao(this)">↻ Repetir animação</button></section>
+    <section class="slide slide--content" data-title="Exercícios"><h2>📝 Exercícios</h2><ol><li>Instale o Playwright num projeto e use o <code>codegen</code> para gravar o login do sistema escolar.</li><li>Melhore o teste gravado: troque os seletores por <code>getByRole/getByLabel</code> e acrescente 3 <code>expect</code>.</li><li>Crie a <code>LoginPage</code> e reescreva 2 testes com ela.</li><li>Teste a jornada: secretaria cadastra aluno → aluno entra → vê “Em andamento”.</li><li>Simule com <code>page.route</code> o serviço de CEP fora do ar e confira a mensagem.</li><li>Rode a suíte em Chrome, Firefox e no perfil <code>Pixel 7</code>.</li><li>Coloque a suíte no GitHub Actions e quebre um teste de propósito para ver o relatório.</li></ol></section>
+    <section class="slide slide--section" data-title="Referências"><h1>📚 Referências oficiais</h1><p class="subtitle">Documentação e leituras</p><p style="margin-top:24px;line-height:2"><a href="https://playwright.dev/docs/intro" target="_blank" rel="noopener">Playwright — Introdução</a> · <a href="https://playwright.dev/docs/locators" target="_blank" rel="noopener">Playwright — Localizadores</a> · <a href="https://playwright.dev/docs/pom" target="_blank" rel="noopener">Playwright — Page Object Model</a> · <a href="https://playwright.dev/docs/codegen-intro" target="_blank" rel="noopener">Playwright — Codegen</a> · <a href="https://playwright.dev/docs/auth" target="_blank" rel="noopener">Playwright — Autenticação</a> · <a href="https://playwright.dev/docs/mock" target="_blank" rel="noopener">Playwright — Mock de rede</a> · <a href="https://playwright.dev/docs/test-snapshots" target="_blank" rel="noopener">Playwright — Teste visual</a> · <a href="https://playwright.dev/docs/accessibility-testing" target="_blank" rel="noopener">Playwright — Acessibilidade</a> · <a href="https://playwright.dev/docs/trace-viewer-intro" target="_blank" rel="noopener">Playwright — Trace Viewer</a> · <a href="https://playwright.dev/docs/ci-intro" target="_blank" rel="noopener">Playwright — CI</a> · <a href="https://docs.cypress.io/app/get-started/why-cypress" target="_blank" rel="noopener">Cypress</a> · <a href="https://www.selenium.dev/documentation/" target="_blank" rel="noopener">Selenium</a> · <a href="https://maestro.mobile.dev/" target="_blank" rel="noopener">Maestro (mobile)</a> · <a href="https://testing-library.com/docs/queries/about/" target="_blank" rel="noopener">Testing Library — prioridade de consultas</a> · <a href="https://martinfowler.com/articles/practical-test-pyramid.html" target="_blank" rel="noopener">Martin Fowler — The Practical Test Pyramid</a></p></section>
+    <section class="slide slide--cover" data-title="Fechamento"><h1>🤖 Poucos testes E2E, nos lugares certos</h1><p class="subtitle">Unitários para as regras · Integração para as rotas · E2E para as jornadas</p></section>
+  </div>
+  <div class="controls"><button class="btn-menu" onclick="Slides.toggleSidebar()">☰ Menu</button><button onclick="Slides.prev()">← Anterior</button><span class="progress-text">1 / 24</span><button onclick="Slides.next()">Próximo →</button><button class="btn-fullscreen" onclick="Slides.toggleFullscreen()">⛶ Tela cheia</button><button class="btn-home" onclick="Slides.goHome()">⌂ Portal</button></div>
+  <script src="../slides.js"></script>
+  <script>
+    // Reinicia as animações do slide atual: tira e devolve a classe "active"
+    function repetirAnimacao(botao) {
+      const slide = botao.closest('.slide');
+      slide.classList.remove('active');
+      void slide.offsetWidth; // força o navegador a recalcular (senão ele não reinicia)
+      slide.classList.add('active');
+    }
+  </script>
+  <script src="../../../analytics.js"></script>
+</body>
+</html>
