@@ -80,10 +80,10 @@ var SEMESTRE_INICIAL = {
       "turma": "1º U - DS",
       "titulo": "Papo Reto: Conectar, Incluir e Transformar",
       "discentes": [
-        "Bruno Matheus Suprino Gomes",
-        "Celina Santos de Freitas",
-        "Elysa Pereira Amazonas de Almeida",
-        "Kaed Luis Pereira de Lima"
+        "Bruno",
+        "Celina",
+        "Elysa",
+        "Kaed"
       ],
       "resumo": "",
       "resumoLink": "https://drive.google.com/open?id=1QmKAxUnECvl7ExjEGBeh9eQNGgZ_O1tk",
@@ -98,11 +98,11 @@ var SEMESTRE_INICIAL = {
       "turma": "1º U - DS",
       "titulo": "INCLUSITEC",
       "discentes": [
-        "Anderson Gabriel da Silva",
-        "Gleydson Lucas Alves da Silva",
-        "José Arthur de Albuquerque",
-        "Kauã Lucas Lima da Silva",
-        "Wellington Vinícius Clemente de Moura"
+        "Anderson",
+        "Gleydson",
+        "José",
+        "Kauã",
+        "Wellington"
       ],
       "resumo": "",
       "resumoLink": "https://drive.google.com/open?id=1syg0BZvRa0Gfpd3W6WwsEMvrzO8VIly6",
@@ -117,10 +117,10 @@ var SEMESTRE_INICIAL = {
       "turma": "1º U - DS",
       "titulo": "CONFIA+ — Autonomia e Segurança Digital",
       "discentes": [
-        "Gabriel Sales Alves",
-        "Luiz Henrique Barbosa da Silva",
-        "Rhuan Victor Araujo Costa",
-        "Wesley Nascimento Silva Oliveira"
+        "Gabriel",
+        "Luiz",
+        "Rhuan",
+        "Wesley"
       ],
       "resumo": "",
       "resumoLink": "https://drive.google.com/open?id=1ca2UGhwh3iuEtvIxNfHSYZmWdHGUk6M8",
@@ -135,11 +135,11 @@ var SEMESTRE_INICIAL = {
       "turma": "1º U - DS",
       "titulo": "Safemidia",
       "discentes": [
-        "Denison Nascimento",
-        "Djair Neto",
-        "Flavio Danilo",
-        "Josenilson Santos",
-        "Miqueias Oliveira"
+        "Denison",
+        "Djair",
+        "Flavio",
+        "Josenilson",
+        "Miqueias"
       ],
       "resumo": "",
       "resumoLink": "https://drive.google.com/open?id=1LvdztjK8SJPmAjJcFpek1QTaJJIb1Rla",
@@ -154,10 +154,10 @@ var SEMESTRE_INICIAL = {
       "turma": "1º U - DS",
       "titulo": "SAFE WOMAN",
       "discentes": [
-        "Alice Vitória Fernandes da Silva",
-        "Gabriel Valentim da Silva Rocha",
-        "Isabella Layla dos Santos Sena",
-        "Thiago Gabriel de Lima Souza"
+        "Alice",
+        "Gabriel",
+        "Isabella",
+        "Thiago"
       ],
       "resumo": "",
       "resumoLink": "https://drive.google.com/open?id=1eYe6c-mXRIWRwJ8exnYLjh564XTo-5iQ",
@@ -172,10 +172,10 @@ var SEMESTRE_INICIAL = {
       "turma": "2º U - DS",
       "titulo": "DESCONECTA+",
       "discentes": [
-        "Ana Kalini Maria Lupicinio Gentil",
-        "Carla Karine Gomes Galvão",
-        "Hugo Micael Lourenço Alves",
-        "Wilson Pereira da Silva"
+        "Ana",
+        "Carla",
+        "Hugo",
+        "Wilson"
       ],
       "resumo": "",
       "resumoLink": "https://drive.google.com/open?id=1jrgCPVmY86gqNlkvACtdXrzC4S3ELWDF",
@@ -190,8 +190,8 @@ var SEMESTRE_INICIAL = {
       "turma": "2º U - DS",
       "titulo": "Guardalink",
       "discentes": [
-        "Guilherme de Souza",
-        "Pedro Dias",
+        "Guilherme",
+        "Pedro",
         "Rodrigo"
       ],
       "resumo": "",
@@ -207,10 +207,10 @@ var SEMESTRE_INICIAL = {
       "turma": "2º U - DS",
       "titulo": "INFO-AULA",
       "discentes": [
-        "Gabriel Ferreira",
-        "Herbert Gomes",
-        "José Ricardo",
-        "João Marcos"
+        "Gabriel",
+        "Herbert",
+        "José",
+        "João"
       ],
       "resumo": "",
       "resumoLink": "https://drive.google.com/open?id=1d_qrqAYwZETu5UnN_VEeEMtTtvArXB8h",
@@ -225,8 +225,8 @@ var SEMESTRE_INICIAL = {
       "turma": "2º U - DS",
       "titulo": "EXTRACURRICULAR",
       "discentes": [
-        "Pedro Paulo Matsui",
-        "Gabriel Dias Alves"
+        "Pedro",
+        "Gabriel"
       ],
       "resumo": "",
       "resumoLink": "",
@@ -241,7 +241,7 @@ var SEMESTRE_INICIAL = {
       "turma": "2º U - DS",
       "titulo": "SERAPH",
       "discentes": [
-        "Kelvin Maia Mariano de Lima",
+        "Kelvin",
         "Wesley"
       ],
       "resumo": "",

@@ -1,6 +1,7 @@
 // ============================================================
 // Semestre inicial: Avaliação do segundo semestre de 2026.
 // Grupos copiados do anexo "Projeto Integrador 2026.2".
+// Por privacidade (a página é pública e os alunos são menores), só o PRIMEIRO NOME dos discentes.
 // Depois do primeiro uso, edite pela aba "Gerenciar semestres".
 // ============================================================
 
@@ -38,15 +39,15 @@ export const SEMESTRE_INICIAL = {
         { numero: 2, turma: '2º U - DS', contexto: CONTEXTO_M2, limitacoes: LIMITACOES },
     ],
     grupos: [
-        grupo(1, '1º U - DS', 'Papo Reto: Conectar, Incluir e Transformar', ['Bruno Matheus Suprino Gomes', 'Celina Santos de Freitas', 'Elysa Pereira Amazonas de Almeida', 'Kaed Luis Pereira de Lima'], '1QmKAxUnECvl7ExjEGBeh9eQNGgZ_O1tk'),
-        grupo(1, '1º U - DS', 'INCLUSITEC', ['Anderson Gabriel da Silva', 'Gleydson Lucas Alves da Silva', 'José Arthur de Albuquerque', 'Kauã Lucas Lima da Silva', 'Wellington Vinícius Clemente de Moura'], '1syg0BZvRa0Gfpd3W6WwsEMvrzO8VIly6'),
-        grupo(1, '1º U - DS', 'CONFIA+ — Autonomia e Segurança Digital', ['Gabriel Sales Alves', 'Luiz Henrique Barbosa da Silva', 'Rhuan Victor Araujo Costa', 'Wesley Nascimento Silva Oliveira'], '1ca2UGhwh3iuEtvIxNfHSYZmWdHGUk6M8'),
-        grupo(1, '1º U - DS', 'Safemidia', ['Denison Nascimento', 'Djair Neto', 'Flavio Danilo', 'Josenilson Santos', 'Miqueias Oliveira'], '1LvdztjK8SJPmAjJcFpek1QTaJJIb1Rla'),
-        grupo(1, '1º U - DS', 'SAFE WOMAN', ['Alice Vitória Fernandes da Silva', 'Gabriel Valentim da Silva Rocha', 'Isabella Layla dos Santos Sena', 'Thiago Gabriel de Lima Souza'], '1eYe6c-mXRIWRwJ8exnYLjh564XTo-5iQ'),
-        grupo(2, '2º U - DS', 'DESCONECTA+', ['Ana Kalini Maria Lupicinio Gentil', 'Carla Karine Gomes Galvão', 'Hugo Micael Lourenço Alves', 'Wilson Pereira da Silva'], '1jrgCPVmY86gqNlkvACtdXrzC4S3ELWDF'),
-        grupo(2, '2º U - DS', 'Guardalink', ['Guilherme de Souza', 'Pedro Dias', 'Rodrigo'], '1ibtOT4OGW1D93iG7-AV3lR3nJk461kHq'),
-        grupo(2, '2º U - DS', 'INFO-AULA', ['Gabriel Ferreira', 'Herbert Gomes', 'José Ricardo', 'João Marcos'], '1d_qrqAYwZETu5UnN_VEeEMtTtvArXB8h'),
-        grupo(2, '2º U - DS', 'EXTRACURRICULAR', ['Pedro Paulo Matsui', 'Gabriel Dias Alves'], ''),
-        grupo(2, '2º U - DS', 'SERAPH', ['Kelvin Maia Mariano de Lima', 'Wesley'], ''),
+        grupo(1, '1º U - DS', 'Papo Reto: Conectar, Incluir e Transformar', ['Bruno', 'Celina', 'Elysa', 'Kaed'], '1QmKAxUnECvl7ExjEGBeh9eQNGgZ_O1tk'),
+        grupo(1, '1º U - DS', 'INCLUSITEC', ['Anderson', 'Gleydson', 'José', 'Kauã', 'Wellington'], '1syg0BZvRa0Gfpd3W6WwsEMvrzO8VIly6'),
+        grupo(1, '1º U - DS', 'CONFIA+ — Autonomia e Segurança Digital', ['Gabriel', 'Luiz', 'Rhuan', 'Wesley'], '1ca2UGhwh3iuEtvIxNfHSYZmWdHGUk6M8'),
+        grupo(1, '1º U - DS', 'Safemidia', ['Denison', 'Djair', 'Flavio', 'Josenilson', 'Miqueias'], '1LvdztjK8SJPmAjJcFpek1QTaJJIb1Rla'),
+        grupo(1, '1º U - DS', 'SAFE WOMAN', ['Alice', 'Gabriel', 'Isabella', 'Thiago'], '1eYe6c-mXRIWRwJ8exnYLjh564XTo-5iQ'),
+        grupo(2, '2º U - DS', 'DESCONECTA+', ['Ana', 'Carla', 'Hugo', 'Wilson'], '1jrgCPVmY86gqNlkvACtdXrzC4S3ELWDF'),
+        grupo(2, '2º U - DS', 'Guardalink', ['Guilherme', 'Pedro', 'Rodrigo'], '1ibtOT4OGW1D93iG7-AV3lR3nJk461kHq'),
+        grupo(2, '2º U - DS', 'INFO-AULA', ['Gabriel', 'Herbert', 'José', 'João'], '1d_qrqAYwZETu5UnN_VEeEMtTtvArXB8h'),
+        grupo(2, '2º U - DS', 'EXTRACURRICULAR', ['Pedro', 'Gabriel'], ''),
+        grupo(2, '2º U - DS', 'SERAPH', ['Kelvin', 'Wesley'], ''),
     ],
 }

@@ -6,7 +6,7 @@ import { armazenamento, lerChave, guardarChave } from './armazenamento.js'
 import {
     ESCALA, MAX_VISIVEIS, rotuloEscala, criteriosDoModulo, gruposDoModulo, moduloDoSemestre, validarAvaliacao,
     ranking, resumoGrupo, visiveis, arquivados, rascunhos, publicar, validarSemestre, idGrupo, idSemestre,
-    novoSemestreAPartirDe, mensagemLider, urlMailto, normalizarNome, ordemSemestre, mesmoNome,
+    novoSemestreAPartirDe, mensagemLider, urlMailto, normalizarNome, ordemSemestre, mesmoNome, primeiroNome,
 } from './regras.js'
 
 const $ = (s, el = document) => el.querySelector(s)
@@ -426,7 +426,7 @@ const itemGrupo = (g) => `<div class="item-editor" data-item="grupo" data-id-ant
       <button type="button" class="btn perigo mini" data-acao="remover" style="flex:0 0 auto">Remover</button>
     </div>
     <div class="linha" style="margin-top:8px">
-      <label class="campo">Discentes (um por linha)<textarea name="discentes" rows="4">${esc(g.discentes.join('\n'))}</textarea></label>
+      <label class="campo">Discentes: só o primeiro nome, um por linha<textarea name="discentes" rows="4">${esc(g.discentes.join('\n'))}</textarea></label>
       <div style="display:flex;flex-direction:column;gap:8px">
         <label class="campo">Resumo (texto)<textarea name="resumo" rows="2">${esc(g.resumo)}</textarea></label>
         <label class="campo">Link do resumo (Drive)<input name="resumoLink" type="url" value="${esc(g.resumoLink)}"></label>
@@ -458,7 +458,7 @@ function lerEditor(form, base) {
         return {
             id: antigo && antigo.startsWith(`m${modulo}-`) ? antigo : idGrupo(modulo, titulo),
             modulo, turma: normalizarNome($('[name=turma]', el).value) || modulos.find((m) => m.numero === modulo)?.turma || '',
-            titulo, discentes: linhas($('[name=discentes]', el).value),
+            titulo, discentes: linhas($('[name=discentes]', el).value).map(primeiroNome),
             resumo: $('[name=resumo]', el).value.trim(), resumoLink: $('[name=resumoLink]', el).value.trim(),
             lider: { nome: normalizarNome($('[name=liderNome]', el).value), email: $('[name=liderEmail]', el).value.trim() },
         }

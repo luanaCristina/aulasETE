@@ -166,7 +166,7 @@ avaliacao-pi/
 
 ## ⚠️ Observações
 - Os **resumos** são links do Google Drive que pedem login. O formulário mostra o link; dá para colar um resumo curto em texto no editor do semestre.
-- Os nomes dos discentes foram copiados do anexo *Projeto Integrador 2026.2*. Só a capitalização foi padronizada; corrija pelo editor se precisar. No grupo **SERAPH**, o segundo integrante aparece só como "Wesley" no anexo.
+- **Privacidade:** a página é pública e os discentes são menores de idade, por isso aparece **só o primeiro nome** de cada um (grupos do anexo *Projeto Integrador 2026.2*). A regra é automática: se alguém digitar o nome completo no editor, só o primeiro nome é salvo, tanto no modo local quanto na planilha.
 - O anexo não informa os **líderes**: preencha nome e e-mail na aba Enviar ao líder ou no editor.
 - A página é pública. No modo compartilhado, as sugestões dos professores só aparecem para quem tem chave.
 

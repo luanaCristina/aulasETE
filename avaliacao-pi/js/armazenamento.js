@@ -5,7 +5,7 @@
 // ============================================================
 import { URL_API } from './config.js'
 import { SEMESTRE_INICIAL } from './dados-iniciais.js'
-import { publicar, salvarNaLista } from './regras.js'
+import { publicar, salvarNaLista, soPrimeiroNome } from './regras.js'
 
 const CHAVE_LOCAL = 'avaliacaoPI:v1'
 const CHAVE_SESSAO = 'avaliacaoPI:chave'
@@ -17,7 +17,8 @@ export const guardarChave = (c) => (c ? sessionStorage.setItem(CHAVE_SESSAO, c) 
 function lerLocal() {
     try {
         const d = JSON.parse(localStorage.getItem(CHAVE_LOCAL))
-        if (d && Array.isArray(d.semestres)) return { avaliacoes: [], envios: [], ...d }
+        // soPrimeiroNome também limpa dados salvos antes desta regra existir
+        if (d && Array.isArray(d.semestres)) return { avaliacoes: [], envios: [], ...d, semestres: d.semestres.map(soPrimeiroNome) }
     } catch { /* dado corrompido: recomeça */ }
     return { semestres: [structuredClone(SEMESTRE_INICIAL)], avaliacoes: [], envios: [] }
 }
@@ -35,7 +36,7 @@ const local = {
         const d = lerLocal()
         const antigo = d.semestres.find((s) => s.id === idOriginal)
         d.semestres = d.semestres.filter((s) => s.id !== idOriginal)
-        d.semestres.push({ ...sem, status: antigo?.status ?? sem.status ?? 'rascunho' })
+        d.semestres.push(soPrimeiroNome({ ...sem, status: antigo?.status ?? sem.status ?? 'rascunho' }))
         // Se o id mudou (ano/semestre editados), as avaliações acompanham
         if (idOriginal && idOriginal !== sem.id) d.avaliacoes.forEach((a) => { if (a.semestreId === idOriginal) a.semestreId = sem.id })
         gravarLocal(d)
@@ -63,7 +64,7 @@ const local = {
     },
     async importar(dados) {
         if (!Array.isArray(dados?.semestres)) throw new Error('Arquivo inválido: falta a lista "semestres".')
-        gravarLocal({ semestres: dados.semestres, avaliacoes: dados.avaliacoes ?? [], envios: dados.envios ?? [] })
+        gravarLocal({ semestres: dados.semestres.map(soPrimeiroNome), avaliacoes: dados.avaliacoes ?? [], envios: dados.envios ?? [] })
     },
 }
 

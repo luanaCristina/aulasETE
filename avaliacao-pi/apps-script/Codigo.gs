@@ -73,7 +73,14 @@ function comTrava_(fn) {
 }
 
 function lerSemestres_() {
-  return linhas_('Semestres').filter(function (l) { return l[0]; }).map(function (l) { return JSON.parse(l[2]); });
+  return linhas_('Semestres').filter(function (l) { return l[0]; }).map(function (l) { return soPrimeiroNome_(JSON.parse(l[2])); });
+}
+// Privacidade: só o primeiro nome dos discentes (página pública, alunos menores de idade)
+function soPrimeiroNome_(sem) {
+  (sem.grupos || []).forEach(function (g) {
+    g.discentes = (g.discentes || []).map(function (n) { return String(n).trim().split(/\s+/)[0]; }).filter(String);
+  });
+  return sem;
 }
 function gravarSemestres_(lista) {
   var sh = aba_('Semestres');
@@ -142,7 +149,7 @@ function salvarSemestre_(sem, idOriginal) {
     if (sem.id !== idOriginal && lista.some(function (s) { return s.id === sem.id; })) throw new Error('Já existe o semestre ' + sem.id + '.');
     sem.status = antigo ? antigo.status : 'rascunho';
     lista = lista.filter(function (s) { return s.id !== idOriginal; });
-    lista.push(sem);
+    lista.push(soPrimeiroNome_(sem));
     gravarSemestres_(lista);
     if (idOriginal && idOriginal !== sem.id) renomearAvaliacoes_(idOriginal, sem.id);
   });

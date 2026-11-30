@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { SEMESTRE_INICIAL } from '../js/dados-iniciais.js'
 import {
     criteriosDoModulo, gruposDoModulo, validarAvaliacao, salvarNaLista, resumoGrupo, ranking, publicar, visiveis,
-    arquivados, validarSemestre, novoSemestreAPartirDe, mensagemLider, urlMailto, idGrupo,
+    arquivados, validarSemestre, novoSemestreAPartirDe, mensagemLider, urlMailto, idGrupo, primeiroNome, soPrimeiroNome,
 } from '../js/regras.js'
 
 const sem = structuredClone(SEMESTRE_INICIAL)
@@ -142,4 +142,12 @@ test('mensagem para o líder traz nota, posição, critérios e sugestões', () 
     assert.match(m.corpo, /• Luana: Ótimo CRUD/)
     assert.doesNotMatch(m.corpo, /CSS está refletindo/) // g não é do módulo 1
     assert.equal(urlMailto('a@b.com', 'Oi', 'x y'), 'mailto:a%40b.com?subject=Oi&body=x%20y')
+})
+
+test('privacidade: só o primeiro nome dos discentes', () => {
+    assert.ok(sem.grupos.every((g) => g.discentes.every((d) => !d.includes(' '))))
+    assert.deepEqual(sem.grupos.find((g) => g.id === 'm1-safe-woman').discentes, ['Alice', 'Gabriel', 'Isabella', 'Thiago'])
+    assert.equal(primeiroNome('  Ana Kalini Maria  '), 'Ana')
+    const antigo = { ...sem, grupos: [{ ...sem.grupos[0], discentes: ['Maria Exemplo da Silva', ' '] }] }
+    assert.deepEqual(soPrimeiroNome(antigo).grupos[0].discentes, ['Maria'])
 })

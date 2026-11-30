@@ -15,6 +15,13 @@ export const ordemSemestre = (s) => s.ano * 10 + s.periodo
 export const idSemestre = (ano, periodo) => `${ano}-${periodo}`
 export const normalizarNome = (n) => String(n ?? '').trim().replace(/\s+/g, ' ')
 const chaveNome = (n) => normalizarNome(n).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+// Privacidade: a página é pública e os discentes são menores de idade,
+// então guardamos e mostramos SÓ o primeiro nome.
+export const primeiroNome = (n) => normalizarNome(n).split(' ')[0] ?? ''
+export const soPrimeiroNome = (sem) => ({
+    ...sem,
+    grupos: (sem.grupos ?? []).map((g) => ({ ...g, discentes: (g.discentes ?? []).map(primeiroNome).filter(Boolean) })),
+})
 export const mesmoNome = (a, b) => chaveNome(a) === chaveNome(b)
 
 export const criteriosDoModulo = (sem, modulo) => sem.criterios.filter((c) => c.modulos.includes(Number(modulo)))

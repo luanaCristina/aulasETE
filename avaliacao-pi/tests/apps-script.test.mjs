@@ -122,3 +122,12 @@ test('excluir só rascunho; ação desconhecida responde erro', () => {
     assert.match(post({ acao: 'excluirSemestre', chave: 'adm123', id: '2026-2' }).erro, /rascunhos/)
     assert.match(post({ acao: 'xyz' }).erro, /desconhecida/)
 })
+
+test('backend guarda só o primeiro nome, mesmo se receber o nome completo', () => {
+    const { ctx, post } = criarAmbiente()
+    ctx.configurarPlanilha()
+    const sem = JSON.parse(JSON.stringify(ctx.SEMESTRE_INICIAL))
+    sem.grupos[0].discentes = ['Maria Exemplo da Silva', 'João Teste Souza']
+    post({ acao: 'salvarSemestre', chave: 'adm123', semestre: sem, idOriginal: '2026-2' })
+    assert.deepEqual(post({ acao: 'carregar' }).dados.semestres[0].grupos[0].discentes, ['Maria', 'João'])
+})
