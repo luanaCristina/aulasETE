@@ -9,7 +9,7 @@
 //   Passo a passo: avaliacao-pi/servidor/README.md → "Publicar no Render"
 // No computador (localhost), a página usa o servidor local na porta 3333.
 // ============================================================
-const URL_PRODUCAO = ''
+const URL_PRODUCAO = 'https://avaliacao-pi-api.onrender.com'
 
 const noComputador = ['localhost', '127.0.0.1'].includes(location.hostname)
 export const URL_API = noComputador ? 'http://localhost:3333' : URL_PRODUCAO
