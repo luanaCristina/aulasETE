@@ -11,6 +11,7 @@ const sem = structuredClone(SEMESTRE_INICIAL)
 const av = (grupoId, professor, nota, valor = 3, extra = {}) => {
     const g = sem.grupos.find((x) => x.id === grupoId)
     const criterios = Object.fromEntries(criteriosDoModulo(sem, g.modulo).map((c) => [c.id, valor]))
+    // also fill email to pass server validation
     const emailProfessor = professor.toLowerCase().normalize('NFD').replace(/[^a-z]/g, '') + '@escola.com'
     return { semestreId: sem.id, grupoId, professor, emailProfessor, criterios, nota, sugestoes: '', ...extra }
 }
@@ -23,8 +24,8 @@ test('dados do anexo: 5 grupos no módulo 1 e 5 no módulo 2', () => {
 })
 
 test('critérios: a–e nos dois módulos; g (CSS) só no módulo 2', () => {
-    assert.deepEqual(criteriosDoModulo(sem, 1).map((c) => c.id), ['a', 'b', 'c', 'd', 'e'])
-    assert.deepEqual(criteriosDoModulo(sem, 2).map((c) => c.id), ['a', 'b', 'c', 'd', 'e', 'g'])
+    assert.deepEqual(criteriosDoModulo(sem, 1).map((c) => c.id), ['a', 'b', 'c', 'd', 'e', 'h', 'i', 'j'])
+    assert.deepEqual(criteriosDoModulo(sem, 2).map((c) => c.id), ['a', 'b', 'c', 'd', 'e', 'g', 'h', 'i', 'j'])
 })
 
 test('validação: exige professor, uma opção de 1 a 4 em cada item e nota de 0 a 10', () => {
@@ -124,7 +125,7 @@ test('novo semestre copia critérios, contexto e professores; grupos só se pedi
     assert.equal(n.titulo, 'Avaliação primeiro semestre 2027')
     assert.equal(n.status, 'rascunho')
     assert.equal(n.grupos.length, 0)
-    assert.equal(n.criterios.length, 6)
+    assert.equal(n.criterios.length, 9)
     assert.equal(n.modulos[0].contexto, sem.modulos[0].contexto)
     n.criterios[0].modulos.push(9)
     assert.deepEqual(sem.criterios[0].modulos, [1, 2]) // cópia independente
@@ -190,7 +191,7 @@ test('novo semestre a partir de módulos: Módulo 1 + Módulo 2 + 1 em branco = 
     assert.equal(n.status, 'rascunho')
     assert.deepEqual(n.modulos.map((m) => [m.numero, m.turma]), [[1, '1º U - DS'], [2, '2º U - DS'], [3, '']])
     assert.equal(n.modulos[0].contexto, sem.modulos[0].contexto)
-    assert.deepEqual(n.criterios.map((c) => [c.id, c.modulos]), [['a', [1, 2]], ['b', [1, 2]], ['c', [1, 2]], ['d', [1, 2]], ['e', [1, 2]], ['g', [2]]])
+    assert.deepEqual(n.criterios.map((c) => [c.id, c.modulos]), [['a', [1, 2]], ['b', [1, 2]], ['c', [1, 2]], ['d', [1, 2]], ['e', [1, 2]], ['g', [2]], ['h', [1, 2]], ['i', [1, 2]], ['j', [1, 2]]])
     assert.deepEqual(n.professores, sem.professores)
     assert.equal(n.grupos.length, 0)
     assert.deepEqual(validarSemestre(n, [sem], null), [])

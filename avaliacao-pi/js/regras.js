@@ -23,7 +23,10 @@ export const soPrimeiroNome = (sem) => ({
     grupos: (sem.grupos ?? []).map((g) => ({ ...g, discentes: (g.discentes ?? []).map(primeiroNome).filter(Boolean) })),
 })
 // Textos de critérios que mudaram: semestres antigos são atualizados ao carregar
-const TEXTOS_NOVOS = { 'Tem um array no código?': 'Tem um array ou lista no código?' }
+const TEXTOS_NOVOS = {
+    'Tem um array no código?': 'Tem um array ou lista no código?',
+    'O CSS está refletindo as cores e o padrão do projeto PI?': 'O CSS está refletindo as cores e o padrão do projeto PI?', // sem mudança, mantém
+}
 export const atualizarTextos = (sem) => ({
     ...sem,
     criterios: (sem.criterios ?? []).map((c) => ({ ...c, texto: TEXTOS_NOVOS[c.texto] ?? c.texto })),

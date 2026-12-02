@@ -156,8 +156,42 @@ function irPara(aba) {
 function itensDoFormulario(sem, modulo) {
     const crit = criteriosDoModulo(sem, modulo).map((c) => ({ tipo: 'escala', ...c }))
     const letraSug = crit.some((c) => c.id === 'f') ? 'obs' : 'f'
-    return [...crit, { tipo: 'texto', id: letraSug, texto: 'Sugestões e anotações do professor(a)' }]
+    return [...crit, { tipo: 'texto', id: letraSug, texto: 'Sugestões e anotações do professor(a)', grupo: '' }]
         .sort((a, b) => a.id.localeCompare(b.id))
+}
+
+// Agrupa os itens pelo campo 'grupo', inserindo separadores
+function agruparItens(itens) {
+    const grupos = []
+    let grupoAtual = null
+    for (const c of itens) {
+        const nome = c.grupo ?? ''
+        if (nome !== grupoAtual) { grupoAtual = nome; grupos.push({ titulo: nome, itens: [] }) }
+        grupos.at(-1).itens.push(c)
+    }
+    return grupos
+}
+
+// Monta o corpo do e-mail de confirmação para o professor
+function corpoEmailProfessor(sem, g, av) {
+    const crit = criteriosDoModulo(sem, g.modulo)
+    const linhas = crit.map((c) => `  ${c.id}) ${c.texto}: ${['—','Insuficiente','Regular','Bom','Excelente'][av.criterios?.[c.id] ?? 0] ?? av.criterios?.[c.id]}`).join('\n')
+    return `Olá, ${av.professor}!
+
+Sua avaliação do grupo ${g.titulo} foi registrada com sucesso.
+
+Semestre: ${sem.titulo}
+Turma: ${g.turma}
+Nota: ${av.nota}
+
+Critérios:
+${linhas}
+
+Sugestões: ${av.sugestoes?.trim() || '(nenhuma)'}
+
+Avaliado em: ${new Date().toLocaleString('pt-BR')}
+
+— Sistema de Avaliação do PI — ETE Pernambuco`
 }
 
 function telaAvaliar(sem) {
@@ -199,11 +233,19 @@ function telaAvaliar(sem) {
 
 function formGrupo(sem, g, minha, aberto) {
     const itens = itensDoFormulario(sem, g.modulo)
-    const linhas = itens.map((c) => (c.tipo === 'escala'
-        ? `<tr><td class="letra">${esc(c.id)})</td><td>${esc(c.texto)}</td>
-            ${ESCALA.map((e) => `<td class="op"><label data-rotulo="${e.rotulo}"><input type="radio" name="${esc(c.id)}" value="${e.valor}" required ${minha?.criterios?.[c.id] === e.valor ? 'checked' : ''} ${aberto ? '' : 'disabled'}>${e.valor}</label></td>`).join('')}</tr>`
-        : `<tr><td class="letra">${esc(c.id)})</td><td colspan="5"><label class="campo">${esc(c.texto)}
-            <textarea name="sugestoes" rows="3" placeholder="O que está bom, o que falta, próximos passos…" ${aberto ? '' : 'disabled'}>${esc(minha?.sugestoes ?? '')}</textarea></label></td></tr>`)).join('')
+    const grupos = agruparItens(itens)
+
+    // Separa as linhas por grupo, inserindo uma linha de cabeçalho quando o grupo muda
+    const linhas = grupos.flatMap(({ titulo, itens: gItens }) => {
+        const cabecalho = titulo ? `<tr class="grupo-separador"><td colspan="${4 + ESCALA.length}"><strong>${esc(titulo)}</strong></td></tr>` : ''
+        const rows = gItens.map((c) => (c.tipo === 'escala'
+            ? `<tr><td class="letra">${esc(c.id)})</td><td>${esc(c.texto)}</td>
+                ${ESCALA.map((e) => `<td class="op"><label data-rotulo="${e.rotulo}"><input type="radio" name="${esc(c.id)}" value="${e.valor}" required ${minha?.criterios?.[c.id] === e.valor ? 'checked' : ''} ${aberto ? '' : 'disabled'}>${e.valor}</label></td>`).join('')}</tr>`
+            : `<tr><td class="letra">${esc(c.id)})</td><td colspan="${3 + ESCALA.length}"><label class="campo">${esc(c.texto)}
+                <textarea name="sugestoes" rows="3" placeholder="O que está bom, o que falta, próximos passos…" ${aberto ? '' : 'disabled'}>${esc(minha?.sugestoes ?? '')}</textarea></label></td></tr>`))
+        return [cabecalho, ...rows]
+    }).join('')
+
     return `
     <details class="grupo" data-grupo="${esc(g.id)}">
       <summary><span class="titulo">${esc(g.titulo)}</span>
@@ -227,6 +269,9 @@ function formGrupo(sem, g, minha, aberto) {
             <button class="btn" type="submit" ${aberto ? '' : 'disabled'}>${minha ? 'Atualizar avaliação' : 'Enviar avaliação'}</button>
             ${minha ? `<span class="pequeno muted">Enviada em ${esc(dataBr(minha.criadoEm ?? minha.atualizadoEm))}${minha.criadoEm && minha.atualizadoEm !== minha.criadoEm ? ` · atualizada em ${esc(dataBr(minha.atualizadoEm))}` : ''}</span>` : ''}
           </div>
+          <label class="checks" style="margin-top:8px">
+            <input type="checkbox" name="enviarEmail" checked> Enviar e-mail de confirmação para o meu e-mail após salvar
+          </label>
           <p class="erros alerta erro" hidden></p>
         </form>
       </div>
@@ -737,6 +782,12 @@ const ligar = {
                 localStorage.setItem(CHAVE_EMAIL, emailProfessor)
                 await armazenamento.salvarAvaliacao(av)
                 avisar(`Avaliação de "${grupo.titulo}" enviada. Nota ${fmt(av.nota)}.`)
+                // E-mail automático de confirmação para o professor (se o checkbox estiver marcado)
+                if (form.enviarEmail?.checked && emailProfessor) {
+                    const assunto = encodeURIComponent(`✅ Sua avaliação do grupo "${grupo.titulo}" foi registrada`)
+                    const corpo = encodeURIComponent(corpoEmailProfessor(sem, grupo, av))
+                    window.open(`mailto:${emailProfessor}?subject=${assunto}&body=${corpo}`, '_blank')
+                }
                 await recarregar()
             } catch (err) {
                 mostrarErros(form, [err.message])

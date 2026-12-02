@@ -127,6 +127,7 @@ details.grupo .corpo { padding: 0 18px 18px; }
 .legenda-av3 ul { margin: 6px 0 10px; padding-left: 20px; }
 .legenda-av3 li { margin: 4px 0; }
 .nota-av3 { font-size: 1.15rem; color: #FBBF24; }
+.grupo-separador td { background: #0F172A; color: #93C5FD; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; padding: 10px 10px 4px; border-bottom: 1px solid #334155; }
 .tabela-notas th .muted { font-weight: 400; text-transform: none; letter-spacing: 0; }
 code.codigo { display: inline-block; font: 700 .95rem ui-monospace, Menlo, monospace; letter-spacing: .06em; background: #0B1220; border: 1px dashed #60A5FA; color: #BFDBFE; padding: 4px 8px; border-radius: 6px; word-break: break-all; }
 .acesso { max-width: 640px; margin: 10px auto; }

@@ -12,12 +12,19 @@ const CONTEXTO_M2 = 'A gente usou os arquivos .ejs no lugar do HTML para facilit
 const LIMITACOES = 'Sem acesso ao Postman: as operações do CRUD foram testadas pelas telas .ejs.\nSem acesso ao MySQL: o banco usado foi o MongoDB.'
 
 export const CRITERIOS_PADRAO = [
-    { id: 'a', texto: 'O cadastro, visualizar, editar e deletar estão funcionando (parte servidor)?', modulos: [1, 2] },
-    { id: 'b', texto: 'O cadastro, leitura (read), edição e exclusão estão sendo refletidos no MongoDB?', modulos: [1, 2] },
-    { id: 'c', texto: 'Tem um array ou lista no código?', modulos: [1, 2] },
-    { id: 'd', texto: 'O cadastro está de acordo com o projeto PI?', modulos: [1, 2] },
-    { id: 'e', texto: 'Está no GitHub?', modulos: [1, 2] },
-    { id: 'g', texto: 'O CSS está refletindo as cores e o padrão do projeto PI?', modulos: [2] },
+    // Lógica e PNT (a–e)
+    { id: 'a', texto: 'O cadastro, visualizar, editar e deletar estão funcionando (parte servidor)?', modulos: [1, 2], grupo: 'Lógica e PNT' },
+    { id: 'b', texto: 'O cadastro, leitura (read), edição e exclusão estão sendo refletidos no MongoDB?', modulos: [1, 2], grupo: 'Lógica e PNT' },
+    { id: 'c', texto: 'Tem um array ou lista no código?', modulos: [1, 2], grupo: 'Lógica e PNT' },
+    { id: 'd', texto: 'O cadastro está de acordo com o projeto PI?', modulos: [1, 2], grupo: 'Lógica e PNT' },
+    { id: 'e', texto: 'Está no GitHub?', modulos: [1, 2], grupo: 'Lógica e PNT' },
+    // CSS – só módulo 2 (f)
+    { id: 'g', texto: 'O CSS está refletindo as cores e o padrão do projeto PI?', modulos: [2], grupo: 'Lógica e PNT' },
+    // Banco de dados (g–h) – ambos os módulos
+    { id: 'h', texto: 'Banco de dados: Modelo Lógico', modulos: [1, 2], grupo: 'Banco de dados' },
+    { id: 'i', texto: 'Banco de dados: Modelo Relacional', modulos: [1, 2], grupo: 'Banco de dados' },
+    // PI (j)
+    { id: 'j', texto: 'Google Sites atualizado', modulos: [1, 2], grupo: 'PI' },
 ]
 
 const grupo = (modulo, turma, titulo, discentes, driveId) => ({

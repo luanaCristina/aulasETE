@@ -29,7 +29,7 @@ async function api(metodo, caminho, corpo, token) {
 }
 const avaliacao = (extra = {}) => ({
     semestreId: '2026-2', grupoId: 'm1-safe-woman', professor: 'Ana', emailProfessor: 'ana@escola.com',
-    criterios: { a: 4, b: 4, c: 3, d: 4, e: 4 }, nota: 9.5, sugestoes: 'Muito bom', ...extra,
+    criterios: { a: 4, b: 4, c: 3, d: 4, e: 4, h: 3, i: 3, j: 4 }, nota: 9.5, sugestoes: 'Muito bom', ...extra,
 })
 async function tokenAdmin() { return (await api('POST', '/api/login', { senha: SENHA })).corpo.token }
 async function codigoDoSemestre(id = '2026-2') {
