@@ -19,7 +19,7 @@ services:
       - key: ADMIN_EMAIL      # e-mail com que a coordenação avalia (peso 80%)
         sync: false
       - key: DB_NAME
-        value: avaliacao_pi
+        value: avaliacao_pi_v2
       - key: ORIGENS_PERMITIDAS
         value: https://luanacristina.github.io
       - key: NODE_VERSION

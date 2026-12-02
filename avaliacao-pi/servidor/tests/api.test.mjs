@@ -186,3 +186,40 @@ test('muitas senhas erradas bloqueiam por 15 minutos', async () => {
     for (let i = 0; i < 10; i++) await api('POST', '/api/login', { senha: 'chute' + i })
     assert.equal((await api('POST', '/api/login', { senha: SENHA })).status, 429)
 })
+
+test('migração: adiciona h/i/j e grupos em semestre antigo sem republicar', async () => {
+    // Semestre sem h, i, j (simula o banco antes da atualização)
+    const { rodarMigracoes } = await import('../src/migracoes.js')
+    const { repositorioMemoria } = await import('../src/repositorio.js')
+    const { semearSeVazio } = await import('../src/app.js')
+    const r = repositorioMemoria()
+    await semearSeVazio(r, new Date('2026-11-01'))
+    // Remove h, i, j e grupos dos critérios para simular banco antigo
+    const semAntigo = (await r.listarSemestres())[0]
+    const critSemHIJ = semAntigo.criterios.filter(c => !['h','i','j'].includes(c.id))
+        .map(c => ({ ...c, grupo: undefined })) // sem campo 'grupo'
+    await r.salvarSemestre({ ...semAntigo, criterios: critSemHIJ })
+
+    const antes = (await r.listarSemestres())[0]
+    assert.equal(antes.criterios.some(c => c.id === 'h'), false)
+    assert.equal(antes.criterios[0].grupo, undefined)
+
+    // Roda migração
+    const migs = await r.listarMigracoes()
+    assert.equal(migs.length, 0)
+    await rodarMigracoes(r)
+
+    const depois = (await r.listarSemestres())[0]
+    assert.equal(depois.criterios.some(c => c.id === 'h'), true)
+    assert.equal(depois.criterios.some(c => c.id === 'i'), true)
+    assert.equal(depois.criterios.some(c => c.id === 'j'), true)
+    assert.equal(depois.criterios.find(c => c.id === 'a').grupo, 'Lógica e PNT')
+    assert.equal(depois.criterios.find(c => c.id === 'h').grupo, 'Banco de dados')
+    assert.equal(depois.criterios.find(c => c.id === 'j').grupo, 'PI')
+
+    // Rodar de novo NÃO duplica
+    await rodarMigracoes(r)
+    const terceiro = (await r.listarSemestres())[0]
+    assert.equal(terceiro.criterios.length, depois.criterios.length)
+    assert.equal((await r.listarMigracoes()).length, 1) // gravada apenas uma vez
+})

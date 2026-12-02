@@ -21,6 +21,7 @@ export async function repositorioMongo(url, nomeBanco = 'avaliacao_pi') {
     // Garante uma avaliação por professor (e-mail) em cada grupo de cada semestre
     await avaliacoes.createIndex({ semestreId: 1, grupoId: 1, emailProfessor: 1 }, { unique: true, name: 'uma_por_professor' })
     await envios.createIndex({ semestreId: 1, enviadoEm: -1 })
+    const migracoes = db.collection('migracoes')
 
     return {
         tipo: 'mongodb',
@@ -39,6 +40,8 @@ export async function repositorioMongo(url, nomeBanco = 'avaliacao_pi') {
         },
         async listarEnvios() { return (await envios.find().sort({ enviadoEm: -1 }).toArray()).map(semId) },
         async registrarEnvio(e) { await envios.insertOne({ ...e }) },
+        async listarMigracoes() { return migracoes.find().toArray() },
+        async registrarMigracao(m) { await migracoes.insertOne(m) },
         async fechar() { await cliente.close() },
     }
 }
@@ -47,6 +50,7 @@ export function repositorioMemoria() {
     let semestres = []
     let avaliacoes = []
     const envios = []
+    const migMemoria = []
     const copia = (x) => structuredClone(x)
     const mesma = (a, b) => a.semestreId === b.semestreId && a.grupoId === b.grupoId && a.emailProfessor === b.emailProfessor
     return {
@@ -66,6 +70,8 @@ export function repositorioMemoria() {
         },
         async listarEnvios() { return copia(envios).sort((a, b) => b.enviadoEm.localeCompare(a.enviadoEm)) },
         async registrarEnvio(e) { envios.push(copia(e)) },
+        async listarMigracoes() { return copia(migMemoria) },
+        async registrarMigracao(m) { migMemoria.push(copia(m)) },
         async fechar() {},
     }
 }

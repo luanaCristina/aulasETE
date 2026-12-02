@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import dotenv from 'dotenv'
 import { criarApp, semearSeVazio } from './app.js'
 import { repositorioMongo, repositorioMemoria } from './repositorio.js'
+import { rodarMigracoes } from './migracoes.js'
 
 dotenv.config({ path: fileURLToPath(new URL('../.env', import.meta.url)), quiet: true })
 
@@ -18,8 +19,9 @@ if (!usarMemoria && !process.env.DATABASE_URL) {
     process.exit(1)
 }
 
-const repo = usarMemoria ? repositorioMemoria() : await repositorioMongo(process.env.DATABASE_URL, process.env.DB_NAME || 'avaliacao_pi')
+const repo = usarMemoria ? repositorioMemoria() : await repositorioMongo(process.env.DATABASE_URL, process.env.DB_NAME || 'avaliacao_pi_v2')
 if (await semearSeVazio(repo)) console.log('Banco vazio: semestre 2026.2 criado.')
+await rodarMigracoes(repo)
 
 const app = criarApp({
     repo,
